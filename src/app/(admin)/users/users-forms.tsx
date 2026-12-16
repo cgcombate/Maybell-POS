@@ -216,12 +216,8 @@ export function StaffForm({
         <Button type="button" variant="secondary" size="sm" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" size="sm" disabled={pending}>
-          {pending
-            ? "Saving..."
-            : mode === "create"
-              ? "Create staff"
-              : "Save changes"}
+        <Button type="submit" size="sm" loading={pending} loadingText="Saving...">
+          {mode === "create" ? "Create staff" : "Save changes"}
         </Button>
       </div>
     </form>
@@ -315,8 +311,8 @@ export function AdminPinForm({
         <Button type="button" variant="secondary" size="sm" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Updating..." : "Update PIN"}
+        <Button type="submit" size="sm" loading={pending} loadingText="Updating...">
+          Update PIN
         </Button>
       </div>
     </form>

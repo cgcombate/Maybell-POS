@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Download, Printer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Input } from "@/components/ui/input";
+import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import { Select } from "@/components/ui/select";
 import { downloadCsv } from "@/lib/csv";
 import {
@@ -52,6 +53,7 @@ export function ReportsToolbar({
   exportFilename: string;
 }) {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
   const [from, setFrom] = useState(range.from);
   const [to, setTo] = useState(range.to);
 
@@ -71,7 +73,10 @@ export function ReportsToolbar({
       params.set("to", next.to);
     }
     if (next.reason !== "all") params.set("reason", next.reason);
-    router.push(`/reports?${params.toString()}`, { scroll: false });
+    startNavigationProgress();
+    startTransition(() => {
+      router.push(`/reports?${params.toString()}`, { scroll: false });
+    });
   }
 
   function currentState(): NavState {
@@ -161,7 +166,13 @@ export function ReportsToolbar({
             className="w-36 font-mono text-xs tabular-nums"
           />
         </label>
-        <Button size="sm" variant="secondary" onClick={handleApplyDates}>
+        <Button
+          size="sm"
+          variant="secondary"
+          loading={isPending}
+          loadingText="Applying…"
+          onClick={handleApplyDates}
+        >
           Apply Dates
         </Button>
 
@@ -257,7 +268,7 @@ export function ReportsToolbar({
           </label>
         ) : (
           <span className="font-mono text-[11px] tabular-nums text-slate-500">
-            {range.from} → {range.to}
+            {isPending ? "Updating…" : `${range.from} → ${range.to}`}
           </span>
         )}
       </div>

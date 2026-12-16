@@ -24,15 +24,23 @@ export function Button({
   type = "button",
   variant = "primary",
   size = "md",
+  loading = false,
+  loadingText,
+  disabled,
   className,
+  children,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  loading?: boolean;
+  loadingText?: string;
 }) {
   return (
     <button
       type={type}
+      disabled={Boolean(disabled || loading)}
+      aria-busy={loading || undefined}
       className={cn(
         "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded border font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50",
         VARIANTS[variant],
@@ -40,6 +48,31 @@ export function Button({
         className,
       )}
       {...props}
-    />
+    >
+      {loading ? (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          className="h-3.5 w-3.5 shrink-0 animate-spin"
+        >
+          <circle
+            cx="12"
+            cy="12"
+            r="9"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            className="opacity-25"
+          />
+          <path
+            d="M21 12a9 9 0 0 0-9-9"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      ) : null}
+      {loading && loadingText ? loadingText : children}
+    </button>
   );
 }

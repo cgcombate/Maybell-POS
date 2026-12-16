@@ -192,8 +192,8 @@ export function ProductForm({
         <Button type="button" variant="secondary" size="sm" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Saving..." : mode === "edit" ? "Save changes" : "Create product"}
+        <Button type="submit" size="sm" loading={pending} loadingText="Saving...">
+          {mode === "edit" ? "Save changes" : "Create product"}
         </Button>
       </div>
     </form>
@@ -217,8 +217,8 @@ export function CategoryForm({ onSuccess }: { onSuccess: () => void }) {
           Category name
           <Input name="name" placeholder="e.g. Beverages" required className="w-full" />
         </label>
-        <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Saving..." : "Add category"}
+        <Button type="submit" size="sm" loading={pending} loadingText="Saving...">
+          Add category
         </Button>
       </div>
       <Feedback state={state} />
@@ -249,8 +249,8 @@ export function SupplierForm({ onSuccess }: { onSuccess: () => void }) {
         </label>
       </div>
       <div className="flex justify-end">
-        <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Saving..." : "Add supplier"}
+        <Button type="submit" size="sm" loading={pending} loadingText="Saving...">
+          Add supplier
         </Button>
       </div>
       <Feedback state={state} />
@@ -355,8 +355,8 @@ export function AdjustmentForm({
         <Button type="button" variant="secondary" size="sm" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Adjusting..." : "Submit adjustment"}
+        <Button type="submit" size="sm" loading={pending} loadingText="Adjusting...">
+          Submit adjustment
         </Button>
       </div>
     </form>
@@ -372,9 +372,9 @@ export function ArchiveProductForm({ id }: { id: string }) {
   return (
     <form action={formAction} className="inline-flex items-center gap-1">
       <input type="hidden" name="id" value={id} />
-      <Button type="submit" variant="danger" size="sm" disabled={pending}>
+      <Button type="submit" variant="danger" size="sm" loading={pending} loadingText="Archiving...">
         <Archive className="h-3.5 w-3.5" />
-        {pending ? "Archiving..." : "Archive"}
+        Archive
       </Button>
       {state.error ? (
         <span role="alert" className="text-[11px] text-rose-700">

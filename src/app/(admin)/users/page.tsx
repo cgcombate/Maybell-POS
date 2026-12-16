@@ -15,13 +15,23 @@ export default async function UsersPage() {
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
 
+  const hasServiceRole = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
   const supabase = await createClient();
-  const [branchesResult, profilesResult] = await Promise.all([
+
+  const [branchesResult, profilesResult, authUsersOutcome] = await Promise.all([
     supabase.from("branches").select("id, name, code").order("name"),
     supabase
       .from("profiles")
       .select("id, full_name, role, branch_id, is_active")
       .order("full_name"),
+    hasServiceRole
+      ? createAdminClient()
+          .auth.admin.listUsers({ page: 1, perPage: 1000 })
+          .catch((error: unknown) => ({
+            data: null,
+            error: { message: error instanceof Error ? error.message : String(error) },
+          }))
+      : Promise.resolve(null),
   ]);
 
   const loadError = branchesResult.error ?? profilesResult.error;
@@ -44,27 +54,14 @@ export default async function UsersPage() {
   const emailMap = new Map<string, string>();
   let emailNotice: string | null = null;
 
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+  if (!hasServiceRole) {
     emailNotice =
       "SUPABASE_SERVICE_ROLE_KEY is not configured on the server, so staff emails are hidden and new accounts cannot be created.";
-  } else {
-    try {
-      const admin = createAdminClient();
-      const { data, error } = await admin.auth.admin.listUsers({
-        page: 1,
-        perPage: 1000,
-      });
-      if (error) {
-        emailNotice = `Could not load staff emails: ${error.message}`;
-      } else {
-        for (const user of data.users) {
-          if (user.email) emailMap.set(user.id, user.email);
-        }
-      }
-    } catch (error) {
-      emailNotice = `Could not load staff emails: ${
-        error instanceof Error ? error.message : String(error)
-      }`;
+  } else if (authUsersOutcome?.error) {
+    emailNotice = `Could not load staff emails: ${authUsersOutcome.error.message}`;
+  } else if (authUsersOutcome?.data) {
+    for (const user of authUsersOutcome.data.users) {
+      if (user.email) emailMap.set(user.id, user.email);
     }
   }
 

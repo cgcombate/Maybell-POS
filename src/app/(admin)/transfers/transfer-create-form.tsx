@@ -336,8 +336,14 @@ export function CreateTransferForm({
         <Button type="button" variant="secondary" size="sm" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" size="sm" disabled={submitting || !fromBranchId || !toBranchId}>
-          {submitting ? "Creating..." : "Create Transfer"}
+        <Button
+          type="submit"
+          size="sm"
+          loading={submitting}
+          loadingText="Creating..."
+          disabled={!fromBranchId || !toBranchId}
+        >
+          Create Transfer
         </Button>
       </div>
     </form>

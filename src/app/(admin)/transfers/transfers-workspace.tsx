@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useState, useTransition } from "react";
 import {
   ArrowRight,
   Eye,
@@ -24,6 +24,7 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import { Select } from "@/components/ui/select";
 import {
   Table,
@@ -110,6 +111,7 @@ export function TransfersWorkspace({
   searchQuery: string;
 }) {
   const router = useRouter();
+  const [filterPending, startFilterTransition] = useTransition();
 
   const [createOpen, setCreateOpen] = useState(false);
   const [detail, setDetail] = useState<TransferView | null>(null);
@@ -209,7 +211,19 @@ export function TransfersWorkspace({
       {notice ? <NoticeBanner message={notice} /> : null}
 
       <form
-        method="get"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const formData = new FormData(event.currentTarget);
+          const branch = String(formData.get("branch") ?? "").trim() || null;
+          const q = String(formData.get("q") ?? "").trim();
+          startNavigationProgress();
+          startFilterTransition(() => {
+            router.push(
+              filterHref({ branch, status: selectedStatus, q }),
+              { scroll: false },
+            );
+          });
+        }}
         className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2"
       >
         {selectedStatus !== "all" ? (
@@ -235,7 +249,7 @@ export function TransfersWorkspace({
             className="w-full min-w-40 font-mono text-xs"
           />
         </label>
-        <Button type="submit" size="sm" variant="secondary">
+        <Button type="submit" size="sm" variant="secondary" loading={filterPending} loadingText="Filtering...">
           Apply
         </Button>
         {hasFilter ? (
@@ -361,11 +375,13 @@ export function TransfersWorkspace({
                             <>
                               <Button
                                 size="sm"
+                                loading={pendingKey === dispatchKey}
+                                loadingText="Dispatching..."
                                 disabled={busy}
                                 onClick={() => handleDispatch(transfer)}
                               >
                                 <Truck className="h-3.5 w-3.5" />
-                                {pendingKey === dispatchKey ? "Dispatching..." : "Dispatch"}
+                                Dispatch
                               </Button>
                               <Button
                                 size="sm"
@@ -386,11 +402,13 @@ export function TransfersWorkspace({
                           {transfer.status === "in_transit" ? (
                             <Button
                               size="sm"
+                              loading={pendingKey === receiveKey}
+                              loadingText="Receiving..."
                               disabled={busy}
                               onClick={() => handleReceive(transfer)}
                             >
                               <PackageCheck className="h-3.5 w-3.5" />
-                              {pendingKey === receiveKey ? "Receiving..." : "Confirm Receive"}
+                              Confirm Receive
                             </Button>
                           ) : null}
 
@@ -586,10 +604,11 @@ export function TransfersWorkspace({
               <Button
                 variant="danger"
                 size="sm"
-                disabled={cancelPending}
+                loading={cancelPending}
+                loadingText="Cancelling..."
                 onClick={() => void handleConfirmCancel()}
               >
-                {cancelPending ? "Cancelling..." : "Cancel Transfer"}
+                Cancel Transfer
               </Button>
             </div>
           </div>

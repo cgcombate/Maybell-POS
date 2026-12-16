@@ -191,29 +191,24 @@ async function fetchSaleItems(
   return rows;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function fetchDashboardData(
   supabase: SupabaseClient<Database>,
   filters: DashboardFilters,
 ): Promise<DashboardData> {
   const range = resolveDashboardRange(filters.range);
-
-  const branchesResult = await supabase
-    .from("branches")
-    .select("id, name, code")
-    .order("name");
-  assertNoError(branchesResult.error, "Could not load branches");
-
-  const branches = (branchesResult.data ?? []) as DashboardBranch[];
-  const branchMap = new Map(branches.map((branch) => [branch.id, branch]));
-  const selectedBranchId =
-    filters.branchId && branchMap.has(filters.branchId) ? filters.branchId : null;
+  const candidateBranchId =
+    filters.branchId && UUID_RE.test(filters.branchId) ? filters.branchId : null;
 
   const [
+    branchesResult,
     productsResult,
     salesResult,
     transfersResult,
     inventoryResult,
   ] = await Promise.all([
+    supabase.from("branches").select("id, name, code").order("name"),
     supabase
       .from("products")
       .select("id, name, sku, min_stock_level, is_active")
@@ -227,7 +222,7 @@ export async function fetchDashboardData(
         .gte("created_at", range.start)
         .lte("created_at", range.end);
 
-      if (selectedBranchId) query = query.eq("branch_id", selectedBranchId);
+      if (candidateBranchId) query = query.eq("branch_id", candidateBranchId);
 
       return query.order("created_at", { ascending: false });
     })(),
@@ -237,9 +232,9 @@ export async function fetchDashboardData(
         .select("id, status, from_branch_id, to_branch_id")
         .in("status", ["pending", "in_transit"]);
 
-      if (selectedBranchId) {
+      if (candidateBranchId) {
         query = query.or(
-          `from_branch_id.eq.${selectedBranchId},to_branch_id.eq.${selectedBranchId}`,
+          `from_branch_id.eq.${candidateBranchId},to_branch_id.eq.${candidateBranchId}`,
         );
       }
 
@@ -250,11 +245,20 @@ export async function fetchDashboardData(
         .from("branch_inventory")
         .select("branch_id, product_id, quantity");
 
-      if (selectedBranchId) query = query.eq("branch_id", selectedBranchId);
+      if (candidateBranchId) query = query.eq("branch_id", candidateBranchId);
 
       return query;
     })(),
   ]);
+
+  assertNoError(branchesResult.error, "Could not load branches");
+  const branches = (branchesResult.data ?? []) as DashboardBranch[];
+  const branchMap = new Map(branches.map((branch) => [branch.id, branch]));
+
+  if (candidateBranchId && !branchMap.has(candidateBranchId)) {
+    return fetchDashboardData(supabase, { ...filters, branchId: null });
+  }
+  const selectedBranchId = candidateBranchId;
 
   assertNoError(productsResult.error, "Could not load products");
   assertNoError(salesResult.error, "Could not load sales");

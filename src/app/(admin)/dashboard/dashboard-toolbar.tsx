@@ -5,7 +5,7 @@ import { useTransition } from "react";
 import { RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/components/ui/cn";
+import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import { Select } from "@/components/ui/select";
 import {
   DASHBOARD_RANGES,
@@ -34,7 +34,10 @@ export function DashboardToolbar({
     if (nextBranchId !== "all") params.set("branch", nextBranchId);
     if (nextRange !== "7d") params.set("range", nextRange);
     const query = params.toString();
-    router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    startNavigationProgress();
+    startTransition(() => {
+      router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    });
   };
 
   return (
@@ -78,14 +81,21 @@ export function DashboardToolbar({
       </div>
 
       <div className="flex items-center gap-2">
+        {isPending ? (
+          <span className="text-[11px] font-medium text-slate-500">Updating…</span>
+        ) : null}
         <DashboardLiveRefresh />
         <Button
           size="sm"
           variant="secondary"
-          disabled={isPending}
-          onClick={() => startTransition(() => router.refresh())}
+          loading={isPending}
+          loadingText="Refreshing…"
+          onClick={() => {
+            startNavigationProgress();
+            startTransition(() => router.refresh());
+          }}
         >
-          <RefreshCw className={cn("h-3.5 w-3.5", isPending && "animate-spin")} />
+          <RefreshCw className="h-3.5 w-3.5" />
           Refresh
         </Button>
       </div>

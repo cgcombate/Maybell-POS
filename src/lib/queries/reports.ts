@@ -219,27 +219,20 @@ function assertNoError(error: { message: string } | null, label: string): void {
   if (error) throw new Error(`${label}: ${error.message}`);
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function fetchReportsData(
   supabase: SupabaseClient<Database>,
   filters: ReportFilters,
 ): Promise<ReportsData> {
   const range = resolveReportRange(filters);
   const reason = isLedgerReasonFilter(filters.reason) ? filters.reason : "all";
-
-  const branchesResult = await supabase
-    .from("branches")
-    .select("id, name, code")
-    .order("name");
-  assertNoError(branchesResult.error, "Could not load branches");
-
-  const branches = (branchesResult.data ?? []) as ReportBranch[];
-  const branchMap = new Map(branches.map((branch) => [branch.id, branch]));
-  const selectedBranchId =
-    filters.branchId && branchMap.has(filters.branchId) ? filters.branchId : null;
-
+  const candidateBranchId =
+    filters.branchId && UUID_RE.test(filters.branchId) ? filters.branchId : null;
   const reasons = REASON_MAP[reason];
 
   const [
+    branchesResult,
     salesResult,
     shiftsResult,
     profilesResult,
@@ -247,6 +240,7 @@ export async function fetchReportsData(
     productsResult,
     ledgerResult,
   ] = await Promise.all([
+    supabase.from("branches").select("id, name, code").order("name"),
     (() => {
       let query = supabase
         .from("sales")
@@ -256,7 +250,7 @@ export async function fetchReportsData(
         .gte("created_at", range.start)
         .lte("created_at", range.end);
 
-      if (selectedBranchId) query = query.eq("branch_id", selectedBranchId);
+      if (candidateBranchId) query = query.eq("branch_id", candidateBranchId);
       return query.order("created_at", { ascending: false });
     })(),
     (() => {
@@ -268,7 +262,7 @@ export async function fetchReportsData(
         .lte("opened_at", range.end)
         .order("opened_at", { ascending: false });
 
-      if (selectedBranchId) query = query.eq("branch_id", selectedBranchId);
+      if (candidateBranchId) query = query.eq("branch_id", candidateBranchId);
       return query;
     })(),
     supabase.from("profiles").select("id, full_name"),
@@ -276,7 +270,7 @@ export async function fetchReportsData(
       let query = supabase
         .from("branch_inventory")
         .select("branch_id, product_id, quantity");
-      if (selectedBranchId) query = query.eq("branch_id", selectedBranchId);
+      if (candidateBranchId) query = query.eq("branch_id", candidateBranchId);
       return query;
     })(),
     supabase
@@ -291,11 +285,20 @@ export async function fetchReportsData(
         .gte("created_at", range.start)
         .lte("created_at", range.end);
 
-      if (selectedBranchId) query = query.eq("branch_id", selectedBranchId);
+      if (candidateBranchId) query = query.eq("branch_id", candidateBranchId);
       if (reasons) query = query.in("reason", reasons);
       return query.order("created_at", { ascending: false }).limit(1000);
     })(),
   ]);
+
+  assertNoError(branchesResult.error, "Could not load branches");
+  const branches = (branchesResult.data ?? []) as ReportBranch[];
+  const branchMap = new Map(branches.map((branch) => [branch.id, branch]));
+
+  if (candidateBranchId && !branchMap.has(candidateBranchId)) {
+    return fetchReportsData(supabase, { ...filters, branchId: null });
+  }
+  const selectedBranchId = candidateBranchId;
 
   assertNoError(salesResult.error, "Could not load sales");
   assertNoError(shiftsResult.error, "Could not load cash shifts");

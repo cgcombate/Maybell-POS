@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useState, useTransition } from "react";
 import { Pencil, Plus, SlidersHorizontal } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import { Select } from "@/components/ui/select";
 import {
   Table,
@@ -106,6 +107,7 @@ export function InventoryWorkspace({
   clearEditHref: string;
 }) {
   const router = useRouter();
+  const [filterPending, startFilterTransition] = useTransition();
   const initialEdit = initialEditProductId
     ? (products.find((product) => product.id === initialEditProductId) ?? null)
     : null;
@@ -167,7 +169,20 @@ export function InventoryWorkspace({
       </div>
 
       <form
-        method="get"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const formData = new FormData(event.currentTarget);
+          const branch = String(formData.get("branch") ?? "").trim();
+          const q = String(formData.get("q") ?? "").trim();
+          const params = new URLSearchParams();
+          if (branch) params.set("branch", branch);
+          if (q) params.set("q", q);
+          const query = params.toString();
+          startNavigationProgress();
+          startFilterTransition(() => {
+            router.push(query ? `/inventory?${query}` : "/inventory", { scroll: false });
+          });
+        }}
         className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2"
       >
         <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
@@ -190,7 +205,7 @@ export function InventoryWorkspace({
             className="w-full min-w-40"
           />
         </label>
-        <Button type="submit" size="sm" variant="secondary">
+        <Button type="submit" size="sm" variant="secondary" loading={filterPending} loadingText="Filtering...">
           Apply
         </Button>
         {hasFilter ? (

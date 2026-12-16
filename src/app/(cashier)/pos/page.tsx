@@ -1,9 +1,13 @@
 import { redirect } from "next/navigation";
 
 import { signOut } from "@/actions/auth";
-import { getPosCatalog, getOtherBranchStock, getRecentBranchSales } from "@/actions/sales";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  fetchOtherBranchStock,
+  fetchPosCatalog,
+  fetchRecentBranchSales,
+} from "@/lib/queries/pos";
 import { createClient, getCurrentProfile } from "@/lib/supabase/server";
 
 import { PosWorkspace } from "./pos-workspace";
@@ -50,9 +54,9 @@ export default async function PosPage() {
         .order("opened_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
-      getPosCatalog(),
-      getOtherBranchStock(),
-      getRecentBranchSales(25),
+      fetchPosCatalog(supabase, profile.branch_id),
+      fetchOtherBranchStock(supabase, profile.branch_id),
+      fetchRecentBranchSales(profile.branch_id, 25),
     ]);
 
   if (branchResult.error) {

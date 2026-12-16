@@ -14,6 +14,7 @@ import {
   Plus,
   Printer,
   Receipt,
+  RefreshCw,
   Search,
   Store,
   Trash2,
@@ -150,6 +151,7 @@ export function PosWorkspace({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [tendered, setTendered] = useState("");
   const [checkoutPending, setCheckoutPending] = useState(false);
+  const [refreshPending, setRefreshPending] = useState(false);
 
   const [discountPinOpen, setDiscountPinOpen] = useState(false);
   const [discountPinValue, setDiscountPinValue] = useState("");
@@ -241,6 +243,15 @@ export function PosWorkspace({
     if (otherResult.ok) setOtherBranches(otherResult.data);
     if (recentResult.ok) setRecentSales(recentResult.data);
   }, []);
+
+  const handleRefreshCatalog = useCallback(async () => {
+    if (refreshPending) return;
+    setRefreshPending(true);
+    setError(null);
+    await refreshData();
+    setRefreshPending(false);
+    setNotice("Catalog and stock refreshed.");
+  }, [refreshPending, refreshData]);
 
   // -------------------------------------------------------------------------
   // Shift actions
@@ -703,8 +714,13 @@ export function PosWorkspace({
                   {formatPeso(closeSummary.variance)}.
                 </p>
               ) : null}
-              <Button className="w-full" disabled={gatePending} onClick={() => void handleOpenShift()}>
-                {gatePending ? "Opening…" : "Open Shift"}
+              <Button
+                className="w-full"
+                loading={gatePending}
+                loadingText="Opening…"
+                onClick={() => void handleOpenShift()}
+              >
+                Open Shift
               </Button>
               {error ? <ErrorBanner message={error} /> : null}
               {notice ? <NoticeBanner message={notice} /> : null}
@@ -1019,10 +1035,12 @@ export function PosWorkspace({
                   </dl>
                   <Button
                     className="w-full"
-                    disabled={checkoutPending || items.length === 0}
+                    loading={checkoutPending}
+                    loadingText="Processing…"
+                    disabled={items.length === 0}
                     onClick={() => void handleCheckout()}
                   >
-                    {checkoutPending ? "Processing…" : "Complete Sale (F9)"}
+                    Complete Sale (F9)
                   </Button>
                 </div>
               </div>
@@ -1033,10 +1051,22 @@ export function PosWorkspace({
           <Card className="flex min-w-0 flex-col overflow-hidden">
             <CardHeader>
               <CardTitle>Catalog &amp; Stock</CardTitle>
-              <Button size="sm" variant="secondary" onClick={() => setOtherStockOpen(true)}>
-                <Store className="h-3.5 w-3.5" />
-                Other Branches&apos; Stock
-              </Button>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={refreshPending}
+                  loadingText="Refreshing…"
+                  onClick={() => void handleRefreshCatalog()}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Refresh Catalog
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => setOtherStockOpen(true)}>
+                  <Store className="h-3.5 w-3.5" />
+                  Other Branches&apos; Stock
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-2 p-2">
               {loadError ? <ErrorBanner message={loadError} /> : null}
@@ -1188,8 +1218,13 @@ export function PosWorkspace({
             <Button variant="secondary" onClick={() => setDiscountPinOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={pinPending || discountPinValue.length < 4}>
-              {pinPending ? "Verifying…" : "Verify & Apply"}
+            <Button
+              type="submit"
+              loading={pinPending}
+              loadingText="Verifying…"
+              disabled={discountPinValue.length < 4}
+            >
+              Verify &amp; Apply
             </Button>
           </div>
         </form>
@@ -1393,8 +1428,8 @@ function CloseShiftDialog({
             <Button variant="secondary" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={closePending}>
-              {closePending ? "Closing…" : "Close Shift"}
+            <Button type="submit" loading={closePending} loadingText="Closing…">
+              Close Shift
             </Button>
           </div>
         </form>
@@ -1614,9 +1649,11 @@ function VoidDialog({
           <Button
             type="submit"
             variant="danger"
-            disabled={voidPending || voidReason.trim().length < 3 || voidPin.length < 4}
+            loading={voidPending}
+            loadingText="Voiding…"
+            disabled={voidReason.trim().length < 3 || voidPin.length < 4}
           >
-            {voidPending ? "Voiding…" : "Void Sale"}
+            Void Sale
           </Button>
         </div>
       </form>
