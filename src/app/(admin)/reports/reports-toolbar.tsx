@@ -132,6 +132,7 @@ export function ReportsToolbar({
             name="branch"
             aria-label="Branch filter"
             value={selectedBranchId ?? "all"}
+            disabled={isPending}
             onChange={(event) => handleBranchChange(event.target.value)}
             className="w-48"
           >
@@ -151,6 +152,7 @@ export function ReportsToolbar({
             type="date"
             aria-label="Date from"
             value={from}
+            disabled={isPending}
             onChange={(event) => setFrom(event.target.value)}
             className="w-36 font-mono text-xs tabular-nums"
           />
@@ -162,6 +164,7 @@ export function ReportsToolbar({
             type="date"
             aria-label="Date to"
             value={to}
+            disabled={isPending}
             onChange={(event) => setTo(event.target.value)}
             className="w-36 font-mono text-xs tabular-nums"
           />
@@ -184,9 +187,10 @@ export function ReportsToolbar({
                 key={preset}
                 type="button"
                 aria-pressed={active}
+                disabled={isPending}
                 onClick={() => handlePreset(preset)}
                 className={cn(
-                  "inline-flex h-7 items-center rounded border px-2 text-xs font-medium transition-colors",
+                  "inline-flex h-7 items-center rounded border px-2 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50",
                   active
                     ? "border-blue-700 bg-blue-700 text-white"
                     : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
@@ -228,11 +232,12 @@ export function ReportsToolbar({
                 type="button"
                 role="tab"
                 aria-selected={active}
+                disabled={isPending}
                 onClick={() =>
                   navigate({ ...currentState(), view: tab, preset: range.preset })
                 }
                 className={cn(
-                  "inline-flex h-7 items-center rounded border px-2.5 text-xs font-medium transition-colors",
+                  "inline-flex h-7 items-center rounded border px-2.5 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50",
                   active
                     ? "border-blue-700 bg-blue-700 text-white"
                     : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
@@ -251,6 +256,7 @@ export function ReportsToolbar({
               name="reason"
               aria-label="Ledger reason filter"
               value={reason}
+              disabled={isPending}
               onChange={(event) =>
                 navigate({
                   ...currentState(),
@@ -267,8 +273,22 @@ export function ReportsToolbar({
             </Select>
           </label>
         ) : (
-          <span className="font-mono text-[11px] tabular-nums text-slate-500">
-            {isPending ? "Updating…" : `${range.from} → ${range.to}`}
+          <span className="inline-grid justify-items-end font-mono text-[11px] tabular-nums text-slate-500">
+            <span
+              className={cn("col-start-1 row-start-1", isPending && "invisible")}
+              aria-hidden={isPending || undefined}
+            >
+              {range.from} → {range.to}
+            </span>
+            <span
+              className={cn(
+                "col-start-1 row-start-1",
+                !isPending && "invisible",
+              )}
+              aria-hidden={!isPending || undefined}
+            >
+              Updating…
+            </span>
           </span>
         )}
       </div>

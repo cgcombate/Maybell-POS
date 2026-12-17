@@ -192,14 +192,14 @@ export function StaffForm({
         </label>
       </div>
 
-      <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+      <label className="flex items-center gap-2 py-0.5 text-xs font-medium text-slate-700">
         <input
           type="checkbox"
           name="is_active"
           checked={isActive}
           disabled={isSelf}
           onChange={(event) => setIsActive(event.target.checked)}
-          className="h-3.5 w-3.5 accent-blue-700"
+          className="h-4 w-4 accent-blue-700"
         />
         Active account
       </label>

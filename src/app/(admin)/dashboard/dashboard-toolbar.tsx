@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
 import { startNavigationProgress } from "@/components/ui/navigation-progress";
 import { Select } from "@/components/ui/select";
 import {
@@ -49,6 +50,7 @@ export function DashboardToolbar({
             name="branch"
             aria-label="Branch filter"
             value={selectedBranchId ?? "all"}
+            disabled={isPending}
             onChange={(event) => navigate(event.target.value, range)}
             className="w-48"
           >
@@ -66,6 +68,7 @@ export function DashboardToolbar({
             name="range"
             aria-label="Date range filter"
             value={range}
+            disabled={isPending}
             onChange={(event) =>
               navigate(selectedBranchId ?? "all", event.target.value as DashboardRange)
             }
@@ -81,9 +84,15 @@ export function DashboardToolbar({
       </div>
 
       <div className="flex items-center gap-2">
-        {isPending ? (
-          <span className="text-[11px] font-medium text-slate-500">Updating…</span>
-        ) : null}
+        <span
+          className={cn(
+            "text-[11px] font-medium text-slate-500",
+            !isPending && "invisible",
+          )}
+          aria-hidden={!isPending || undefined}
+        >
+          Updating…
+        </span>
         <DashboardLiveRefresh />
         <Button
           size="sm"

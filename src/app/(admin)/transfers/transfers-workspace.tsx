@@ -240,7 +240,7 @@ export function TransfersWorkspace({
             ))}
           </Select>
         </label>
-        <label className="flex min-w-0 flex-1 items-center gap-2 text-xs font-medium text-slate-600">
+        <label className="flex w-full min-w-0 items-center gap-2 text-xs font-medium text-slate-600 sm:w-auto sm:flex-1">
           Ref #
           <Input
             name="q"
