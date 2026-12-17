@@ -51,7 +51,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatPeso, formatTimestamp, roundMoney } from "@/lib/format";
+import { formatDateTimePHT, formatTimePHT } from "@/lib/datetime";
+import { formatPeso, roundMoney } from "@/lib/format";
 import { computeCartTotals, usePosCart } from "@/store/pos-cart";
 import type { PaymentMethod } from "@/types/database";
 import type { OtherBranchStock, PosProduct, RecentSale, SaleReceipt } from "@/types/pos";
@@ -635,7 +636,7 @@ export function PosWorkspace({
           <>
             <Badge variant="success" className="hidden lg:inline-flex">
               <Clock className="mr-1 h-3 w-3" />
-              Shift {formatTimestamp(shift.opened_at).slice(11)} · Float {formatPeso(shift.starting_cash)}
+              Shift {formatTimePHT(shift.opened_at)} · Float {formatPeso(shift.starting_cash)}
             </Badge>
             <Button
               size="sm"
@@ -1360,7 +1361,7 @@ function CloseShiftDialog({
       title="Close Cash Shift"
       description={
         shift
-          ? `Opened ${formatTimestamp(shift.opened_at)} · Starting float ${formatPeso(shift.starting_cash)}`
+          ? `Opened ${formatDateTimePHT(shift.opened_at)} · Starting float ${formatPeso(shift.starting_cash)}`
           : closeSummary
             ? "Shift closed and reconciled."
             : undefined
@@ -1532,7 +1533,7 @@ function RecentReceiptsDialog({
                     {sale.receipt_no}
                   </TableCell>
                   <TableCell className="whitespace-nowrap font-mono text-[11px] tabular-nums text-slate-600">
-                    {formatTimestamp(sale.created_at)}
+                    {formatDateTimePHT(sale.created_at)}
                   </TableCell>
                   <TableCell className="text-xs text-slate-600">{sale.cashierName}</TableCell>
                   <TableCell className="text-right font-mono text-xs tabular-nums">

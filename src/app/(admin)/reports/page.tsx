@@ -9,8 +9,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatPeso, formatTimestamp } from "@/lib/format";
-import { manilaDateKey } from "@/lib/queries/dashboard";
+import {
+  formatCsvDateTimePHT,
+  formatDateTimePHT,
+  getManilaDateKey,
+} from "@/lib/datetime";
+import { formatPeso } from "@/lib/format";
 import {
   fetchReportsData,
   isLedgerReasonFilter,
@@ -123,8 +127,8 @@ function buildExportRows(data: ReportsData, branchLabel: string): Array<Array<st
         row.id.slice(0, 8).toUpperCase(),
         row.branchName,
         row.cashierName,
-        formatTimestamp(row.openedAt),
-        row.closedAt ? formatTimestamp(row.closedAt) : "",
+        formatCsvDateTimePHT(row.openedAt),
+        row.closedAt ? formatCsvDateTimePHT(row.closedAt) : "",
         row.startingFloat.toFixed(2),
         row.expectedCash.toFixed(2),
         row.countedCash === null ? "" : row.countedCash.toFixed(2),
@@ -189,7 +193,7 @@ function buildExportRows(data: ReportsData, branchLabel: string): Array<Array<st
       "Reference ID",
     ],
     ...data.ledger.map((row) => [
-      formatTimestamp(row.createdAt),
+      formatCsvDateTimePHT(row.createdAt),
       row.branchName,
       row.sku,
       row.productName,
@@ -351,10 +355,10 @@ function SalesReportView({ data }: { data: ReportsData }) {
                       </TableCell>
                       <TableCell>
                         <div className="whitespace-nowrap font-mono text-[11px] tabular-nums text-slate-700">
-                          {formatTimestamp(row.openedAt)}
+                          {formatDateTimePHT(row.openedAt)}
                         </div>
                         <div className="whitespace-nowrap font-mono text-[11px] tabular-nums text-slate-500">
-                          {row.closedAt ? formatTimestamp(row.closedAt) : "Still open"}
+                          {row.closedAt ? formatDateTimePHT(row.closedAt) : "Still open"}
                         </div>
                       </TableCell>
                       <TableCell className="text-right font-mono text-xs tabular-nums text-slate-700">
@@ -533,7 +537,7 @@ function LedgerReportView({ data }: { data: ReportsData }) {
                 return (
                   <TableRow key={row.id}>
                     <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-slate-600">
-                      {formatTimestamp(row.createdAt)}
+                      {formatDateTimePHT(row.createdAt)}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-xs text-slate-700">
                       {row.branchName}
@@ -628,7 +632,7 @@ export default async function ReportsPage({
     ? (data.branches.find((branch) => branch.id === data.selectedBranchId) ?? null)
     : null;
   const branchLabel = selectedBranch?.name ?? "All Branches";
-  const exportDate = manilaDateKey(new Date());
+  const exportDate = getManilaDateKey(new Date());
   const reportSlug =
     data.view === "sales"
       ? "sales-shift-reconciliation"

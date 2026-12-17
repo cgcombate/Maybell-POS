@@ -1,4 +1,4 @@
-import { formatTimestamp } from "@/lib/format";
+import { formatDateTimePHT } from "@/lib/datetime";
 import { TRANSFER_STATUS_META } from "@/lib/transfer-status";
 import type { TransferView } from "@/types/transfers";
 
@@ -78,11 +78,11 @@ export function TransferSlip({ transfer }: { transfer: TransferView }) {
           <span className="font-semibold">Created by:</span> {transfer.createdByName}
         </div>
         <div>
-          <span className="font-semibold">Created at:</span> {formatTimestamp(transfer.createdAt)}
+          <span className="font-semibold">Created at:</span> {formatDateTimePHT(transfer.createdAt)}
         </div>
         <div>
           <span className="font-semibold">Dispatched at:</span>{" "}
-          {formatTimestamp(transfer.dispatchedAt)}
+          {formatDateTimePHT(transfer.dispatchedAt)}
         </div>
         <div>
           <span className="font-semibold">Received by:</span>{" "}
@@ -90,7 +90,7 @@ export function TransferSlip({ transfer }: { transfer: TransferView }) {
         </div>
         <div>
           <span className="font-semibold">Received at:</span>{" "}
-          {formatTimestamp(transfer.receivedAt)}
+          {formatDateTimePHT(transfer.receivedAt)}
         </div>
       </div>
 

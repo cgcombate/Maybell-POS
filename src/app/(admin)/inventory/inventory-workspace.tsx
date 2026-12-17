@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDateTimePHT } from "@/lib/datetime";
 
 import {
   AdjustmentForm,
@@ -71,10 +72,6 @@ const LEDGER_LIMIT = 50;
 
 function formatMoney(value: number) {
   return Number(value).toFixed(2);
-}
-
-function formatTimestamp(value: string | null) {
-  return value ? value.slice(0, 16).replace("T", " ") : "—";
 }
 
 function stockStatus(qty: number, minStock: number) {
@@ -398,7 +395,7 @@ export function InventoryWorkspace({
                 {shownLedger.map((row) => (
                   <TableRow key={row.id}>
                     <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-slate-600">
-                      {formatTimestamp(row.created_at)}
+                      {formatDateTimePHT(row.created_at)}
                     </TableCell>
                     <TableCell className="font-medium text-slate-900">
                       {row.productName}

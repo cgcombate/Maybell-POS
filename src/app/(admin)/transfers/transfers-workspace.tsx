@@ -34,7 +34,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatTimestamp } from "@/lib/format";
+import { formatDateTimePHT } from "@/lib/datetime";
 import {
   TRANSFER_STATUS_META,
   TRANSFER_STATUS_TABS,
@@ -367,7 +367,7 @@ export function TransfersWorkspace({
                         <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
                       </TableCell>
                       <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-slate-600">
-                        {formatTimestamp(transfer.createdAt)}
+                        {formatDateTimePHT(transfer.createdAt)}
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap items-center justify-end gap-1">
@@ -500,19 +500,19 @@ export function TransfersWorkspace({
               <div>
                 <dt className="text-slate-500">Created</dt>
                 <dd className="font-mono tabular-nums text-slate-900">
-                  {formatTimestamp(detail.createdAt)} · {detail.createdByName}
+                  {formatDateTimePHT(detail.createdAt)} · {detail.createdByName}
                 </dd>
               </div>
               <div>
                 <dt className="text-slate-500">Dispatched</dt>
                 <dd className="font-mono tabular-nums text-slate-900">
-                  {formatTimestamp(detail.dispatchedAt)}
+                  {formatDateTimePHT(detail.dispatchedAt)}
                 </dd>
               </div>
               <div>
                 <dt className="text-slate-500">Received</dt>
                 <dd className="font-mono tabular-nums text-slate-900">
-                  {formatTimestamp(detail.receivedAt)}
+                  {formatDateTimePHT(detail.receivedAt)}
                   {detail.receivedByName ? ` · ${detail.receivedByName}` : ""}
                 </dd>
               </div>

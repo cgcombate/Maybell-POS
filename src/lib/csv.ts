@@ -1,8 +1,15 @@
 /** CSV helpers for client-side report exports. */
 
+const FORMULA_PREFIX_RE = /^[=+\-@]/;
+
 function escapeCsvValue(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return "";
-  const text = String(value);
+
+  // Numbers (including negative money/stock values) are written verbatim.
+  if (typeof value === "number") return String(value);
+
+  // Neutralize spreadsheet formula injection on free-text fields.
+  const text = FORMULA_PREFIX_RE.test(value) ? `'${value}` : value;
   if (/[",\r\n]/.test(text)) {
     return `"${text.replace(/"/g, '""')}"`;
   }

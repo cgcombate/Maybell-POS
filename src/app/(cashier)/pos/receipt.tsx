@@ -1,3 +1,4 @@
+import { formatDateTimePHT } from "@/lib/datetime";
 import { formatPeso } from "@/lib/format";
 import type { PaymentMethod, SaleStatus } from "@/types/database";
 import type { SaleReceipt } from "@/types/pos";
@@ -14,20 +15,6 @@ const STATUS_LABELS: Record<SaleStatus, string> = {
   voided: "VOIDED",
   pending: "PENDING",
 };
-
-function receiptDate(value: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("en-PH", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
 
 /** 80mm thermal receipt layout. Plain black-on-white, monospace, no chrome. */
 export function ReceiptPaper({ receipt }: { receipt: SaleReceipt }) {
@@ -55,7 +42,9 @@ export function ReceiptPaper({ receipt }: { receipt: SaleReceipt }) {
       </div>
       <div className="flex justify-between gap-2">
         <span>Date</span>
-        <span>{receiptDate(receipt.created_at)}</span>
+        <span>
+          {receipt.created_at ? formatDateTimePHT(receipt.created_at) : ""}
+        </span>
       </div>
       <div className="flex justify-between gap-2">
         <span>Cashier</span>

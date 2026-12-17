@@ -12,7 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatPeso, formatTimestamp } from "@/lib/format";
+import { formatDateTimePHT } from "@/lib/datetime";
+import { formatPeso } from "@/lib/format";
 import {
   DASHBOARD_RANGE_LABELS,
   fetchDashboardData,
@@ -432,7 +433,7 @@ export default async function DashboardPage({
                         {sale.receiptNo}
                       </TableCell>
                       <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-slate-600">
-                        {formatTimestamp(sale.createdAt)}
+                        {formatDateTimePHT(sale.createdAt)}
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-xs text-slate-700">
                         {sale.branchName}

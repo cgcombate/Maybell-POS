@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { manilaDateKey } from "@/lib/queries/dashboard";
+import {
+  addDaysToDateKey,
+  getManilaDateKey,
+  getManilaDayBoundsUtc,
+} from "@/lib/datetime";
 import type {
   Database,
   LedgerReason,
@@ -46,7 +50,6 @@ export const LEDGER_REASON_LABELS: Record<LedgerReasonFilter, string> = {
 };
 
 const PAYMENT_METHODS: PaymentMethod[] = ["cash", "card", "ewallet", "other"];
-const MANILA_OFFSET = "+08:00";
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 export type ReportBranch = { id: string; name: string; code: string };
@@ -150,16 +153,15 @@ function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
-function addDays(dateKey: string, delta: number): string {
-  const date = new Date(`${dateKey}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + delta);
-  return date.toISOString().slice(0, 10);
-}
-
 function isDateKey(value: string | null | undefined): value is string {
   if (!value || !DATE_KEY.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
 }
 
 export function isReportView(value: string | null | undefined): value is ReportView {
@@ -184,7 +186,7 @@ export function resolveReportRange(
   input: { preset?: string | null; from?: string | null; to?: string | null },
   now: Date = new Date(),
 ): ReportRange {
-  const today = manilaDateKey(now);
+  const today = getManilaDateKey(now);
   let from: string;
   let to: string;
   let preset: ReportPreset | null = null;
@@ -197,20 +199,20 @@ export function resolveReportRange(
     preset = input.preset;
     to = today;
     if (preset === "today") from = today;
-    else if (preset === "7d") from = addDays(today, -6);
-    else if (preset === "30d") from = addDays(today, -29);
+    else if (preset === "7d") from = addDaysToDateKey(today, -6);
+    else if (preset === "30d") from = addDaysToDateKey(today, -29);
     else from = `${today.slice(0, 7)}-01`;
   } else {
     preset = "7d";
     to = today;
-    from = addDays(today, -6);
+    from = addDaysToDateKey(today, -6);
   }
 
   return {
     from,
     to,
-    start: new Date(`${from}T00:00:00${MANILA_OFFSET}`).toISOString(),
-    end: new Date(`${to}T23:59:59.999${MANILA_OFFSET}`).toISOString(),
+    start: getManilaDayBoundsUtc(from).start,
+    end: getManilaDayBoundsUtc(to).end,
     preset,
   };
 }

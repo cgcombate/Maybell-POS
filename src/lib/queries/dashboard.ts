@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { addDaysToDateKey, getManilaDateKey, getManilaDayBoundsUtc } from "@/lib/datetime";
 import type { Database, PaymentMethod, SaleStatus } from "@/types/database";
 
 export const DASHBOARD_RANGES = ["today", "7d", "30d"] as const;
@@ -12,8 +13,6 @@ export const DASHBOARD_RANGE_LABELS: Record<DashboardRange, string> = {
 };
 
 const PAYMENT_METHODS: PaymentMethod[] = ["cash", "card", "ewallet", "other"];
-const MANILA_TIME_ZONE = "Asia/Manila";
-const MANILA_OFFSET = "+08:00";
 
 export type DashboardFilters = {
   branchId: string | null;
@@ -112,48 +111,27 @@ function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
-/** YYYY-MM-DD for the given instant in Asia/Manila (UTC+08:00, no DST). */
-export function manilaDateKey(value: Date | string): string {
-  const date = typeof value === "string" ? new Date(value) : value;
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: MANILA_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-
-  const year = parts.find((part) => part.type === "year")?.value ?? "1970";
-  const month = parts.find((part) => part.type === "month")?.value ?? "01";
-  const day = parts.find((part) => part.type === "day")?.value ?? "01";
-
-  return `${year}-${month}-${day}`;
-}
-
-function addDays(dateKey: string, delta: number): string {
-  const date = new Date(`${dateKey}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + delta);
-  return date.toISOString().slice(0, 10);
-}
-
 /**
- * Inclusive day range ending today (Asia/Manila). The query end is "now" so
- * today's chart and KPIs stay current.
+ * Inclusive day range ending today (Asia/Manila). Both ends are the exact
+ * Manila calendar-day bounds expressed as UTC ISO timestamps.
  */
 export function resolveDashboardRange(
   range: DashboardRange,
   now: Date = new Date(),
 ): DashboardRangeBounds {
   const span = range === "today" ? 1 : range === "7d" ? 7 : 30;
-  const todayKey = manilaDateKey(now);
+  const todayKey = getManilaDateKey(now);
   const days = Array.from({ length: span }, (_, index) =>
-    addDays(todayKey, index - (span - 1)),
+    addDaysToDateKey(todayKey, index - (span - 1)),
   );
+  const firstDay = getManilaDayBoundsUtc(days[0]);
+  const lastDay = getManilaDayBoundsUtc(days[days.length - 1]);
 
   return {
     range,
     days,
-    start: new Date(`${days[0]}T00:00:00${MANILA_OFFSET}`).toISOString(),
-    end: now.toISOString(),
+    start: firstDay.start,
+    end: lastDay.end,
   };
 }
 
@@ -286,7 +264,7 @@ export async function fetchDashboardData(
     range.days.map((date) => [date, { date, revenue: 0, transactions: 0 }]),
   );
   for (const sale of completedSales) {
-    const key = manilaDateKey(sale.created_at ?? new Date());
+    const key = getManilaDateKey(sale.created_at ?? new Date());
     const point = dailyMap.get(key);
     if (!point) continue;
     point.revenue += Number(sale.total_amount);
