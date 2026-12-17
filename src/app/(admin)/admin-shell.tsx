@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   LogOut,
   Package,
+  Settings,
   Users,
 } from "lucide-react";
 
@@ -23,6 +24,7 @@ const NAV = [
   { href: "/transfers", label: "Stock Transfers", icon: ArrowLeftRight },
   { href: "/users", label: "Users", icon: Users },
   { href: "/reports", label: "Reports", icon: BarChart3 },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function AdminShell({

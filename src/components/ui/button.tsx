@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from "react";
 
 import { cn } from "./cn";
 
-type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "destructive";
 type ButtonSize = "sm" | "md" | "icon";
 
 const VARIANTS: Record<ButtonVariant, string> = {
@@ -12,6 +12,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
     "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900",
   ghost: "border-transparent bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900",
   danger: "border-rose-200 bg-white text-rose-700 hover:bg-rose-50",
+  destructive:
+    "border-red-700 bg-red-700 text-white hover:border-red-800 hover:bg-red-800",
 };
 
 const SIZES: Record<ButtonSize, string> = {

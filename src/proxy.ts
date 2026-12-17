@@ -2,7 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { updateSession } from "@/lib/supabase/session";
 
-const ADMIN_PREFIXES = ["/dashboard", "/inventory", "/transfers", "/users", "/reports"];
+const ADMIN_PREFIXES = [
+  "/dashboard",
+  "/inventory",
+  "/transfers",
+  "/users",
+  "/reports",
+  "/settings",
+];
 
 function isAdminPath(pathname: string) {
   return ADMIN_PREFIXES.some(

@@ -47,6 +47,10 @@ export const archiveProductSchema = z.object({
   id: z.uuid(),
 });
 
+export const deleteProductSchema = z.object({
+  id: z.uuid(),
+});
+
 export const categorySchema = z.object({
   name: z.string().trim().min(1, "Category name is required").max(100),
 });

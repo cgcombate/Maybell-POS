@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useTransition } from "react";
-import { Pencil, Plus, SlidersHorizontal } from "lucide-react";
+import { Pencil, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import {
   AdjustmentForm,
   ArchiveProductForm,
   CategoryForm,
+  DeleteProductDialog,
   ProductForm,
   SupplierForm,
 } from "./inventory-forms";
@@ -63,6 +64,7 @@ type DialogState =
   | { type: "product"; productId?: string }
   | { type: "catalog" }
   | { type: "adjust"; productId?: string }
+  | { type: "delete"; productId: string }
   | null;
 
 const LEDGER_LIMIT = 50;
@@ -114,6 +116,7 @@ export function InventoryWorkspace({
   const [dialog, setDialog] = useState<DialogState>(
     initialEdit ? { type: "product", productId: initialEdit.id } : null,
   );
+  const [notice, setNotice] = useState<string | null>(null);
 
   const closeDialog = useCallback(() => {
     setDialog(null);
@@ -127,8 +130,22 @@ export function InventoryWorkspace({
     [closeDialog],
   );
 
+  const handleProductDeleted = useCallback(
+    (message: string) => {
+      setDialog(null);
+      setNotice(message);
+      router.refresh();
+    },
+    [router],
+  );
+
   const editingProduct =
     dialog?.type === "product" && dialog.productId
+      ? (products.find((product) => product.id === dialog.productId) ?? null)
+      : null;
+
+  const deletingProduct =
+    dialog?.type === "delete"
       ? (products.find((product) => product.id === dialog.productId) ?? null)
       : null;
 
@@ -167,6 +184,15 @@ export function InventoryWorkspace({
           </Button>
         </div>
       </div>
+
+      {notice ? (
+        <p
+          role="status"
+          className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700"
+        >
+          {notice}
+        </p>
+      ) : null}
 
       <form
         onSubmit={(event) => {
@@ -322,6 +348,17 @@ export function InventoryWorkspace({
                             Adjust
                           </Button>
                           <ArchiveProductForm id={product.id} />
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            onClick={() => {
+                              setNotice(null);
+                              setDialog({ type: "delete", productId: product.id });
+                            }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -435,6 +472,26 @@ export function InventoryWorkspace({
               <SupplierForm onSuccess={closeDialog} />
             </section>
           </div>
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        open={dialog?.type === "delete"}
+        onOpenChange={handleOpenChange}
+        title="Delete Product"
+        description={
+          deletingProduct
+            ? `${deletingProduct.name} · ${deletingProduct.sku}`
+            : "Permanently remove an unused product"
+        }
+      >
+        {dialog?.type === "delete" && deletingProduct ? (
+          <DeleteProductDialog
+            key={deletingProduct.id}
+            product={deletingProduct}
+            onCancel={closeDialog}
+            onDone={handleProductDeleted}
+          />
         ) : null}
       </Dialog>
 

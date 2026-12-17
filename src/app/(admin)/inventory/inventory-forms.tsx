@@ -1,14 +1,16 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
-import { Archive } from "lucide-react";
+import { useActionState, useEffect, useState } from "react";
+import { Archive, Trash2 } from "lucide-react";
 
 import {
   adjustStockFormAction,
+  archiveProduct,
   archiveProductFormAction,
   createCategoryFormAction,
   createProductFormAction,
   createSupplierFormAction,
+  deleteProduct,
   updateProductFormAction,
   type InventoryFormState,
 } from "@/actions/inventory";
@@ -360,6 +362,120 @@ export function AdjustmentForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+export function DeleteProductDialog({
+  product,
+  onCancel,
+  onDone,
+}: {
+  product: { id: string; name: string; sku: string };
+  onCancel: () => void;
+  onDone: (message: string) => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [hasHistory, setHasHistory] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleDelete() {
+    if (pending) return;
+    setError(null);
+    setPending(true);
+    const result = await deleteProduct({ id: product.id });
+    setPending(false);
+
+    if (result.ok) {
+      onDone("Product deleted");
+      return;
+    }
+
+    setHasHistory(result.hasHistory);
+    setError(result.error);
+  }
+
+  async function handleArchive() {
+    if (archiving) return;
+    setError(null);
+    setArchiving(true);
+    const result = await archiveProduct({ id: product.id });
+    setArchiving(false);
+
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+
+    onDone("Product archived / deactivated");
+  }
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-slate-600">
+        This permanently removes the product and any stock/ledger rows that belong
+        to it. Products referenced by sales or stock transfers cannot be deleted.
+      </p>
+
+      <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2">
+        <div className="text-sm font-medium text-slate-900">{product.name}</div>
+        <div className="font-mono text-xs text-slate-600">{product.sku}</div>
+      </div>
+
+      {error ? (
+        hasHistory ? (
+          <div
+            role="alert"
+            className="space-y-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+          >
+            <p className="font-medium">
+              This product cannot be hard-deleted because historical records
+              reference it.
+            </p>
+            <p>
+              Sales or transfer history depends on this product. Archive /
+              deactivate it instead so reports stay intact.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              loading={archiving}
+              loadingText="Archiving..."
+              onClick={() => void handleArchive()}
+            >
+              <Archive className="h-3.5 w-3.5" />
+              Archive / Deactivate
+            </Button>
+          </div>
+        ) : (
+          <p
+            role="alert"
+            className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+          >
+            {error}
+          </p>
+        )
+      ) : null}
+
+      <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
+        <Button type="button" variant="secondary" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+        {hasHistory ? null : (
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            loading={pending}
+            loadingText="Deleting..."
+            onClick={() => void handleDelete()}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete product
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }
 

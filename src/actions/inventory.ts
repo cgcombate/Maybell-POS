@@ -7,6 +7,7 @@ import {
   archiveProductSchema,
   categorySchema,
   createProductSchema,
+  deleteProductSchema,
   stockAdjustmentSchema,
   supplierSchema,
   updateProductSchema,
@@ -190,6 +191,53 @@ export async function adjustStock(
     return { ok: true, data: { balance: data } };
   } catch (error) {
     return actionError(error);
+  }
+}
+
+export type DeleteProductResult =
+  | { ok: true; data: { productId: string } }
+  | { ok: false; error: string; hasHistory: boolean };
+
+/**
+ * Hard-deletes an unused product via the admin-only safe_delete_product RPC.
+ * Products referenced by sales or transfer history are rejected so the UI can
+ * offer Archive / Deactivate instead.
+ */
+export async function deleteProduct(input: unknown): Promise<DeleteProductResult> {
+  const parsed = deleteProductSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: firstIssue(parsed.error), hasHistory: false };
+  }
+
+  try {
+    await requireAdmin();
+    const supabase = await createClient();
+
+    const { data, error } = await supabase.rpc("safe_delete_product", {
+      p_product_id: parsed.data.id,
+    });
+
+    if (error) {
+      if (/safe_delete_product|schema cache|does not exist/i.test(error.message)) {
+        return {
+          ok: false,
+          hasHistory: false,
+          error:
+            "The safe_delete_product function is missing. Run supabase/migrations/0007_admin_data_management.sql in Supabase SQL Editor.",
+        };
+      }
+      const hasHistory = /PRODUCT_HAS_HISTORY/i.test(error.message);
+      return { ok: false, error: error.message, hasHistory };
+    }
+
+    revalidatePath(INVENTORY_PATH);
+    return { ok: true, data: { productId: data ?? parsed.data.id } };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Unexpected error",
+      hasHistory: false,
+    };
   }
 }
 

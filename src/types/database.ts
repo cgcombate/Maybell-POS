@@ -587,6 +587,18 @@ export interface Database {
         Args: { p_new_pin: string };
         Returns: undefined;
       };
+      safe_delete_product: {
+        Args: { p_product_id: string };
+        Returns: string;
+      };
+      safe_delete_branch: {
+        Args: { p_branch_id: string };
+        Returns: string;
+      };
+      admin_reset_store_data: {
+        Args: { p_admin_pin: string; p_scope: string };
+        Returns: Json;
+      };
     };
     Enums: {
       user_role: UserRole;
