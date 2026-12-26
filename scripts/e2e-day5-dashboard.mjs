@@ -262,8 +262,28 @@ async function main() {
         assert(chartText.includes("₱"), "Recharts Y-axis is missing ₱ labels");
         const axisTicks = await chartSvg.locator(".recharts-cartesian-axis-tick").count();
         assert(axisTicks >= 2, `Chart axis ticks missing (found ${axisTicks})`);
-        const barCount = await chartSvg.locator(".recharts-bar-rectangle").count();
-        assert(barCount > 0, "Recharts bar series did not render any bars");
+        // With zero completed sales in range the chart renders its axes and an
+        // empty bar layer (no rectangles). When revenue data exists, bars must
+        // be drawn.
+        const completedValue = await page
+          .locator("main section")
+          .filter({ hasText: "Completed Transactions" })
+          .first()
+          .locator("p")
+          .nth(1)
+          .innerText();
+        const completedCount = Number(completedValue.replace(/,/g, "").trim());
+        const bars = chartSvg.locator(".recharts-bar-rectangle");
+        if (Number.isFinite(completedCount) && completedCount > 0) {
+          await poll(async () => (await bars.count()) > 0, "Recharts bars to render");
+          const barCount = await bars.count();
+          assert(barCount > 0, "Recharts bar series did not render any bars");
+        } else {
+          assert(
+            (await chartSvg.locator(".recharts-bar").count()) > 0,
+            "Recharts bar series layer is missing",
+          );
+        }
 
         assert(
           await page.locator('main select[name="branch"]').isVisible(),
@@ -305,44 +325,73 @@ async function main() {
             .filter({ has: page.getByRole("heading", { name: title, exact: true }) })
             .first();
 
-        const lowStockTable = cardFor("Low-Stock Alerts").locator("table");
-        await lowStockTable.waitFor({ state: "visible", timeout: 10000 });
-        const lowStockHeaders = (await lowStockTable.locator("thead").innerText()).toUpperCase();
-        for (const header of ["BRANCH", "PRODUCT", "SKU", "STOCK", "MIN", "STATUS"]) {
+        const lowStockCard = cardFor("Low-Stock Alerts");
+        const lowStockTable = lowStockCard.locator("table");
+        if ((await lowStockTable.count()) > 0) {
+          await lowStockTable.waitFor({ state: "visible", timeout: 10000 });
+          const lowStockHeaders = (await lowStockTable.locator("thead").innerText()).toUpperCase();
+          for (const header of ["BRANCH", "PRODUCT", "SKU", "STOCK", "MIN", "STATUS"]) {
+            assert(
+              lowStockHeaders.includes(header),
+              `Low-stock table missing header "${header}"`,
+            );
+          }
           assert(
-            lowStockHeaders.includes(header),
-            `Low-stock table missing header "${header}"`,
+            (await lowStockTable.locator("tbody tr").count()) > 0,
+            "Low-stock table has no rows",
+          );
+        } else {
+          assert(
+            await lowStockCard.getByText("No low-stock items for this selection.").isVisible(),
+            "Low-stock empty state is not visible",
           );
         }
-        assert(
-          (await lowStockTable.locator("tbody tr").count()) > 0,
-          "Low-stock table has no rows",
-        );
 
-        const topTable = cardFor("Top-Selling Products").locator("table");
-        await topTable.waitFor({ state: "visible", timeout: 10000 });
-        const topHeaders = (await topTable.locator("thead").innerText()).toUpperCase();
-        for (const header of ["PRODUCT", "SKU", "UNITS", "REVENUE"]) {
-          assert(topHeaders.includes(header), `Top products table missing header "${header}"`);
-        }
-        assert(
-          (await topTable.locator("tbody tr").count()) > 0,
-          "Top-Selling Products table has no rows",
-        );
-
-        const recentTable = cardFor("Recent Transactions").locator("table");
-        await recentTable.waitFor({ state: "visible", timeout: 10000 });
-        const recentHeaders = (await recentTable.locator("thead").innerText()).toUpperCase();
-        for (const header of ["REF #", "TIME", "BRANCH", "PAYMENT", "TOTAL", "STATUS"]) {
+        const topCard = cardFor("Top-Selling Products");
+        const topTable = topCard.locator("table");
+        if ((await topTable.count()) > 0) {
+          await topTable.waitFor({ state: "visible", timeout: 10000 });
+          const topHeaders = (await topTable.locator("thead").innerText()).toUpperCase();
+          for (const header of ["PRODUCT", "SKU", "UNITS", "REVENUE"]) {
+            assert(topHeaders.includes(header), `Top products table missing header "${header}"`);
+          }
           assert(
-            recentHeaders.includes(header),
-            `Recent transactions table missing header "${header}"`,
+            (await topTable.locator("tbody tr").count()) > 0,
+            "Top-Selling Products table has no rows",
+          );
+        } else {
+          assert(
+            await topCard
+              .getByText("No completed sales in this range.")
+              .first()
+              .isVisible(),
+            "Top-Selling Products empty state is not visible",
           );
         }
-        assert(
-          (await recentTable.locator("tbody tr").count()) > 0,
-          "Recent Transactions table has no rows",
-        );
+
+        const recentCard = cardFor("Recent Transactions");
+        const recentTable = recentCard.locator("table");
+        if ((await recentTable.count()) > 0) {
+          await recentTable.waitFor({ state: "visible", timeout: 10000 });
+          const recentHeaders = (await recentTable.locator("thead").innerText()).toUpperCase();
+          for (const header of ["REF #", "TIME", "BRANCH", "PAYMENT", "TOTAL", "STATUS"]) {
+            assert(
+              recentHeaders.includes(header),
+              `Recent transactions table missing header "${header}"`,
+            );
+          }
+          assert(
+            (await recentTable.locator("tbody tr").count()) > 0,
+            "Recent Transactions table has no rows",
+          );
+        } else {
+          assert(
+            await recentCard
+              .getByText("No transactions in this range.")
+              .isVisible(),
+            "Recent Transactions empty state is not visible",
+          );
+        }
 
         assertNoBrowserErrors("Step 2");
       },

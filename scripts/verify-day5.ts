@@ -160,6 +160,7 @@ async function main() {
   )) as DashboardModule;
 
   let adminUserId = "";
+  const adminPin = process.env.TEST_ADMIN_PIN?.trim() || "1234";
 
   const signInOk = await runCheck("1. Admin sign-in via anon client", async () => {
     const { data, error } = await admin.auth.signInWithPassword({
@@ -290,7 +291,6 @@ async function main() {
   // -------------------------------------------------------------------------
   let candidateBranchId: string | null = null;
   let candidateProductId: string | null = null;
-  let candidatePrice = 0;
 
   await runCheck(
     "3. Completed sale increases net revenue; voided sale is excluded from revenue",
@@ -337,7 +337,6 @@ async function main() {
 
       candidateBranchId = source.branch_id;
       candidateProductId = product.id;
-      candidatePrice = unitPrice;
 
       const before = await dashboard.fetchDashboardData(admin, {
         branchId: candidateBranchId,
@@ -349,75 +348,106 @@ async function main() {
         .slice(2, 6)
         .toUpperCase()}`;
 
-      const { data: saleId, error: saleError } = await admin.rpc("process_sale", {
-        p_branch_id: candidateBranchId,
-        p_cashier_id: adminUserId,
-        p_shift_id: null,
-        p_receipt_no: receiptNo,
-        p_payment_method: "cash",
-        p_tax_amount: 0,
-        p_discount_amount: 0,
-        p_amount_tendered: unitPrice,
-        p_items: [
-          {
-            product_id: candidateProductId,
-            quantity: 1,
-            unit_price: unitPrice,
-          },
-        ],
-      });
-      assert(!saleError, `process_sale failed: ${saleError?.message}`);
-      assert(saleId, "process_sale returned no id");
+      // Sales must attach to an open shift on the branch. Admins may operate a
+      // branch's open shift, so open a temporary zero-float shift and close it
+      // in the finally block.
+      let tempShiftId: string | null = null;
 
-      const afterSale = await dashboard.fetchDashboardData(admin, {
-        branchId: candidateBranchId,
-        range: "today",
-      });
-      assert(
-        near(afterSale.kpis.netRevenue, before.kpis.netRevenue + unitPrice),
-        `Net revenue did not increase by ${unitPrice}: before ${before.kpis.netRevenue}, after ${afterSale.kpis.netRevenue}`,
-      );
-      assert(
-        afterSale.kpis.completedTransactions === before.kpis.completedTransactions + 1,
-        `Completed transactions expected ${before.kpis.completedTransactions + 1}, got ${afterSale.kpis.completedTransactions}`,
-      );
-      assert(
-        afterSale.kpis.voidedSales === before.kpis.voidedSales,
-        "Voided count changed after a completed sale",
-      );
+      try {
+        const { data: shiftRow, error: shiftError } = await admin
+          .from("cash_shifts")
+          .insert({
+            branch_id: candidateBranchId,
+            cashier_id: adminUserId,
+            starting_cash: 0,
+            status: "open",
+          })
+          .select("id")
+          .single();
+        assert(!shiftError, `Temporary shift insert failed: ${shiftError?.message}`);
+        assert(shiftRow?.id, "Temporary shift insert returned no id");
+        tempShiftId = shiftRow.id;
 
-      const { error: voidError } = await admin.rpc("void_sale", {
-        p_sale_id: saleId,
-        p_reason: "verify-day5 void exclusion",
-        p_approved_by: adminUserId,
-      });
-      assert(!voidError, `void_sale failed: ${voidError?.message}`);
+        const { data: saleId, error: saleError } = await admin.rpc("process_sale", {
+          p_branch_id: candidateBranchId,
+          p_cashier_id: adminUserId,
+          p_shift_id: tempShiftId,
+          p_receipt_no: receiptNo,
+          p_payment_method: "cash",
+          p_tax_amount: 0,
+          p_discount_amount: 0,
+          p_amount_tendered: unitPrice,
+          p_items: [
+            {
+              product_id: candidateProductId,
+              quantity: 1,
+              unit_price: unitPrice,
+            },
+          ],
+        });
+        assert(!saleError, `process_sale failed: ${saleError?.message}`);
+        assert(saleId, "process_sale returned no id");
 
-      const afterVoid = await dashboard.fetchDashboardData(admin, {
-        branchId: candidateBranchId,
-        range: "today",
-      });
-      assert(
-        near(afterVoid.kpis.netRevenue, before.kpis.netRevenue),
-        `Voided sale still counted in revenue: before ${before.kpis.netRevenue}, after void ${afterVoid.kpis.netRevenue}`,
-      );
-      assert(
-        afterVoid.kpis.completedTransactions === before.kpis.completedTransactions,
-        `Completed transactions did not return to ${before.kpis.completedTransactions}: got ${afterVoid.kpis.completedTransactions}`,
-      );
-      assert(
-        afterVoid.kpis.voidedSales === before.kpis.voidedSales + 1,
-        `Voided count expected ${before.kpis.voidedSales + 1}, got ${afterVoid.kpis.voidedSales}`,
-      );
+        const afterSale = await dashboard.fetchDashboardData(admin, {
+          branchId: candidateBranchId,
+          range: "today",
+        });
+        assert(
+          near(afterSale.kpis.netRevenue, before.kpis.netRevenue + unitPrice),
+          `Net revenue did not increase by ${unitPrice}: before ${before.kpis.netRevenue}, after ${afterSale.kpis.netRevenue}`,
+        );
+        assert(
+          afterSale.kpis.completedTransactions === before.kpis.completedTransactions + 1,
+          `Completed transactions expected ${before.kpis.completedTransactions + 1}, got ${afterSale.kpis.completedTransactions}`,
+        );
+        assert(
+          afterSale.kpis.voidedSales === before.kpis.voidedSales,
+          "Voided count changed after a completed sale",
+        );
 
-      const voidedRow = afterVoid.recentTransactions.find(
-        (sale) => sale.id === saleId,
-      );
-      assert(voidedRow, "Voided sale missing from recent transactions");
-      assert(
-        voidedRow.status === "voided",
-        `Expected voided status badge data, got ${voidedRow.status}`,
-      );
+        const { data: voidedId, error: voidError } = await admin.rpc("void_sale", {
+          p_sale_id: saleId,
+          p_reason: "verify-day5 void exclusion",
+          p_approved_by: adminUserId,
+          p_admin_pin: adminPin,
+        });
+        assert(!voidError, `void_sale failed: ${voidError?.message}`);
+        assert(voidedId === saleId, `void_sale returned ${voidedId}, expected ${saleId}`);
+
+        const afterVoid = await dashboard.fetchDashboardData(admin, {
+          branchId: candidateBranchId,
+          range: "today",
+        });
+        assert(
+          near(afterVoid.kpis.netRevenue, before.kpis.netRevenue),
+          `Voided sale still counted in revenue: before ${before.kpis.netRevenue}, after void ${afterVoid.kpis.netRevenue}`,
+        );
+        assert(
+          afterVoid.kpis.completedTransactions === before.kpis.completedTransactions,
+          `Completed transactions did not return to ${before.kpis.completedTransactions}: got ${afterVoid.kpis.completedTransactions}`,
+        );
+        assert(
+          afterVoid.kpis.voidedSales === before.kpis.voidedSales + 1,
+          `Voided count expected ${before.kpis.voidedSales + 1}, got ${afterVoid.kpis.voidedSales}`,
+        );
+
+        const voidedRow = afterVoid.recentTransactions.find(
+          (sale) => sale.id === saleId,
+        );
+        assert(voidedRow, "Voided sale missing from recent transactions");
+        assert(
+          voidedRow.status === "voided",
+          `Expected voided status badge data, got ${voidedRow.status}`,
+        );
+      } finally {
+        if (tempShiftId) {
+          await admin.rpc("close_cash_shift", {
+            p_shift_id: tempShiftId,
+            p_counted_cash: 0,
+            p_notes: "verify-day5 temp shift cleanup",
+          });
+        }
+      }
     },
   );
 

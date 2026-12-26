@@ -48,14 +48,22 @@ export function createAdminClient() {
 
 export type Profile = Tables<"profiles">;
 
-/** Returns the signed-in user's profile, or null when unauthenticated/inactive. */
-export async function getCurrentProfile(): Promise<Profile | null> {
+export type AccountStatus = {
+  profile: Profile | null;
+  deactivated: boolean;
+};
+
+/**
+ * Resolves the signed-in account state, distinguishing a deactivated profile
+ * from a missing profile or an unauthenticated visitor.
+ */
+export async function getAccountStatus(): Promise<AccountStatus> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return null;
+  if (!user) return { profile: null, deactivated: false };
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -63,8 +71,15 @@ export async function getCurrentProfile(): Promise<Profile | null> {
     .eq("id", user.id)
     .maybeSingle();
 
-  if (!profile || profile.is_active === false) return null;
+  if (!profile) return { profile: null, deactivated: false };
+  if (profile.is_active === false) return { profile: null, deactivated: true };
 
+  return { profile, deactivated: false };
+}
+
+/** Returns the signed-in user's profile, or null when unauthenticated/inactive. */
+export async function getCurrentProfile(): Promise<Profile | null> {
+  const { profile } = await getAccountStatus();
   return profile;
 }
 

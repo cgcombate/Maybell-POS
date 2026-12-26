@@ -216,12 +216,6 @@ export function PosWorkspace({
     void usePosCart.persist.rehydrate();
   }, []);
 
-  // Keep client state in sync with fresh server props after router.refresh().
-  useEffect(() => setShift(initialShift), [initialShift]);
-  useEffect(() => setCatalog(initialCatalog), [initialCatalog]);
-  useEffect(() => setOtherBranches(initialOtherBranches), [initialOtherBranches]);
-  useEffect(() => setRecentSales(initialRecentSales), [initialRecentSales]);
-
   // Refresh cart stock snapshots whenever the live catalog changes.
   useEffect(() => {
     const stockByProduct: Record<string, number> = {};

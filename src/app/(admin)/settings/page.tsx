@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { Card } from "@/components/ui/card";
-import { createClient, getCurrentProfile } from "@/lib/supabase/server";
+import { createClient, getAccountStatus } from "@/lib/supabase/server";
 
 import {
   SettingsWorkspace,
@@ -10,8 +10,8 @@ import {
 } from "./settings-workspace";
 
 export default async function SettingsPage() {
-  const profile = await getCurrentProfile();
-  if (!profile) redirect("/login");
+  const { profile, deactivated } = await getAccountStatus();
+  if (!profile) redirect(deactivated ? "/login?error=deactivated" : "/login");
   if (profile.role !== "admin") redirect("/pos");
 
   const supabase = await createClient();

@@ -24,6 +24,14 @@ export default async function LoginPage({
           </h1>
           <p className="mt-1 text-xs text-slate-500">Sign in to continue</p>
         </div>
+        {error === "deactivated" ? (
+          <p
+            role="alert"
+            className="mb-4 rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+          >
+            Your account has been deactivated.
+          </p>
+        ) : null}
         {error === "profile" ? (
           <p
             role="alert"

@@ -6,6 +6,12 @@ export const openShiftSchema = z.object({
 
 export const closeShiftSchema = z.object({
   counted_cash: z.number().nonnegative("Counted cash cannot be negative"),
+  notes: z
+    .string()
+    .trim()
+    .max(500, "Notes are too long")
+    .optional()
+    .transform((value) => (value ? value : undefined)),
 });
 
 export type OpenShiftInput = z.input<typeof openShiftSchema>;

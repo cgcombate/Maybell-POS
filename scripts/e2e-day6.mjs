@@ -205,6 +205,10 @@ async function main() {
         state: "visible",
         timeout: 15000,
       });
+      await page
+        .locator("main")
+        .getByRole("heading", { name: "Staff Directory", exact: true })
+        .waitFor({ state: "visible", timeout: 15000 });
 
       const mainText = (await page.locator("main").innerText()).toUpperCase();
       for (const label of ["STAFF DIRECTORY", "NAME", "EMAIL", "ROLE", "ASSIGNED BRANCH", "STATUS"]) {
@@ -256,6 +260,9 @@ async function main() {
         state: "visible",
         timeout: 15000,
       });
+      await page
+        .locator('main select[name="branch"]')
+        .waitFor({ state: "visible", timeout: 15000 });
 
       const reportsText = (await page.locator("main").innerText()).toUpperCase();
       for (const label of [
@@ -318,6 +325,10 @@ async function main() {
         (url) => url.pathname === "/reports" && url.searchParams.get("view") === "valuation",
         { timeout: 15000 },
       );
+      await page
+        .locator("main")
+        .getByRole("heading", { name: "Inventory Valuation by Branch", exact: true })
+        .waitFor({ state: "visible", timeout: 15000 });
       const valuationText = (await page.locator("main").innerText()).toUpperCase();
       for (const label of [
         "INVENTORY VALUATION BY BRANCH",
@@ -333,6 +344,10 @@ async function main() {
         (url) => url.pathname === "/reports" && url.searchParams.get("view") === "ledger",
         { timeout: 15000 },
       );
+      await page
+        .locator("main")
+        .getByRole("heading", { name: "Inventory Ledger Audit", exact: true })
+        .waitFor({ state: "visible", timeout: 15000 });
       const ledgerText = (await page.locator("main").innerText()).toUpperCase();
       for (const label of ["TIMESTAMP", "REASON", "DELTA", "BALANCE AFTER"]) {
         assert(ledgerText.includes(label), `Ledger report missing "${label}"`);

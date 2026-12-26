@@ -266,6 +266,13 @@ async function main() {
     // 3. Cashier opens shift with ₱2,000.00 float
     // -----------------------------------------------------------------------
     ok = await runStep("Step 3: Cashier opens shift with ₱2,000.00 starting float", async () => {
+      // Make sure the POS route has finished rendering after the admin-route
+      // guard redirects before deciding whether a leftover shift is open.
+      await page.goto(`${BASE_URL}/pos`, { waitUntil: "domcontentloaded" });
+      await page
+        .getByRole("button", { name: "Recent Receipts", exact: true })
+        .waitFor({ state: "visible", timeout: 20000 });
+
       const closeHeaderBtn = page
         .locator("header")
         .getByRole("button", { name: "Close Shift", exact: true });

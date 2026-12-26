@@ -8,15 +8,15 @@ import {
   fetchPosCatalog,
   fetchRecentBranchSales,
 } from "@/lib/queries/pos";
-import { createClient, getCurrentProfile } from "@/lib/supabase/server";
+import { createClient, getAccountStatus } from "@/lib/supabase/server";
 
 import { PosWorkspace } from "./pos-workspace";
 
 export default async function PosPage() {
   // Server-side check in addition to the proxy guard.
-  const profile = await getCurrentProfile();
+  const { profile, deactivated } = await getAccountStatus();
 
-  if (!profile) redirect("/login");
+  if (!profile) redirect(deactivated ? "/login?error=deactivated" : "/login");
 
   if (!profile.branch_id) {
     return (

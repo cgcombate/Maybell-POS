@@ -58,6 +58,19 @@ export async function createStaffUser(
     if (authError) return { ok: false, error: authError.message };
     if (!authData.user) return { ok: false, error: "Auth user was not created" };
 
+    if (!parsed.data.is_active) {
+      const { error: banError } = await admin.auth.admin.updateUserById(authData.user.id, {
+        ban_duration: "876000h",
+      });
+      if (banError) {
+        await admin.auth.admin.deleteUser(authData.user.id).catch(() => undefined);
+        return {
+          ok: false,
+          error: `Auth account could not be deactivated: ${banError.message}`,
+        };
+      }
+    }
+
     const { error: profileError } = await admin.from("profiles").upsert(
       {
         id: authData.user.id,
@@ -101,7 +114,30 @@ export async function updateStaffUser(input: unknown): Promise<ActionResult> {
       }
     }
 
+    let admin;
+    try {
+      admin = createAdminClient();
+    } catch {
+      return {
+        ok: false,
+        error:
+          "Staff updates require SUPABASE_SERVICE_ROLE_KEY in .env.local (server-only).",
+      };
+    }
+
     const supabase = await createClient();
+
+    const { data: existing, error: existingError } = await supabase
+      .from("profiles")
+      .select("full_name, role, branch_id, is_active")
+      .eq("id", parsed.data.id)
+      .maybeSingle();
+
+    if (existingError) {
+      return { ok: false, error: dbError(existingError, "Staff member was not found") };
+    }
+    if (!existing) return { ok: false, error: "Staff member not found" };
+
     const { data, error } = await supabase
       .from("profiles")
       .update({
@@ -114,10 +150,33 @@ export async function updateStaffUser(input: unknown): Promise<ActionResult> {
       .select("id")
       .maybeSingle();
 
-    if (error) {
-      return { ok: false, error: dbError(error, "Staff member was not updated") };
-    }
+    if (error) return { ok: false, error: dbError(error, "Staff member was not updated") };
     if (!data) return { ok: false, error: "Staff member not found" };
+
+    // Deactivated staff are banned in Supabase Auth so they cannot obtain or
+    // refresh a session. Reactivating lifts the ban.
+    const banDuration = parsed.data.is_active ? "none" : "876000h";
+    const { error: authUpdateError } = await admin.auth.admin.updateUserById(
+      parsed.data.id,
+      { ban_duration: banDuration },
+    );
+
+    if (authUpdateError) {
+      // Keep the profile consistent with Auth if the ban/unban call failed.
+      await supabase
+        .from("profiles")
+        .update({
+          full_name: existing.full_name,
+          role: existing.role,
+          branch_id: existing.branch_id,
+          is_active: existing.is_active,
+        })
+        .eq("id", parsed.data.id);
+      return {
+        ok: false,
+        error: `Auth account could not be updated: ${authUpdateError.message}`,
+      };
+    }
 
     revalidatePath(USERS_PATH);
     return { ok: true, data: undefined };

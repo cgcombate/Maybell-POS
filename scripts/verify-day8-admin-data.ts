@@ -314,14 +314,42 @@ async function main() {
           p_admin_pin: wrongPin,
           p_scope: "transactions_only",
         });
-        assert(result.error, "Admin reset with wrong PIN unexpectedly succeeded");
-        assert(
-          /pin/i.test(result.error.message),
-          `Wrong PIN error was not a PIN validation failure: ${result.error.message}`,
-        );
+
+        if (result.error) {
+          // A locked-out admin raises the throttle error before PIN comparison.
+          assert(
+            /pin|locked/i.test(result.error.message),
+            `Wrong PIN error was not a PIN validation failure: ${result.error.message}`,
+          );
+        } else {
+          const payload = result.data as unknown as
+            | { ok?: boolean; error?: string; message?: string }
+            | null;
+          assert(payload, "Admin reset with wrong PIN returned no error payload");
+          assert(
+            payload.ok === false,
+            "Admin reset with wrong PIN unexpectedly succeeded",
+          );
+          assert(
+            /pin/i.test(`${payload.error ?? ""} ${payload.message ?? ""}`),
+            `Wrong PIN response was not a PIN validation failure: ${JSON.stringify(payload)}`,
+          );
+        }
 
         const afterWrongPin = await snapshotCounts(admin);
         assertCountsEqual(beforeWrongPin, afterWrongPin, "After wrong PIN reset");
+
+        // A valid PIN clears the failed-attempt counter so repeated test runs
+        // do not accumulate toward the 5-attempt lockout.
+        if (!result.error) {
+          const adminPin = process.env.TEST_ADMIN_PIN?.trim() || "1234";
+          const reset = await admin.rpc("verify_admin_pin", { p_pin: adminPin });
+          assert(!reset.error, `Valid PIN reset failed: ${reset.error?.message}`);
+          assert(
+            reset.data === adminUserId,
+            `Valid PIN returned ${reset.data}, expected ${adminUserId}`,
+          );
+        }
 
         const { data: stillProd } = await admin
           .from("products")

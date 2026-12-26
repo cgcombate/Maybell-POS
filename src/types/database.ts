@@ -276,6 +276,7 @@ export interface Database {
           expected_cash: number | null;
           counted_cash: number | null;
           status: string;
+          notes: string | null;
         };
         Insert: {
           id?: string;
@@ -287,6 +288,7 @@ export interface Database {
           expected_cash?: number | null;
           counted_cash?: number | null;
           status?: string;
+          notes?: string | null;
         };
         Update: {
           id?: string;
@@ -298,6 +300,7 @@ export interface Database {
           expected_cash?: number | null;
           counted_cash?: number | null;
           status?: string;
+          notes?: string | null;
         };
         Relationships: [
           {
@@ -311,6 +314,35 @@ export interface Database {
             foreignKeyName: "cash_shifts_cashier_id_fkey";
             columns: ["cashier_id"];
             isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      pin_verification_attempts: {
+        Row: {
+          user_id: string;
+          failed_attempts: number;
+          locked_until: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          failed_attempts?: number;
+          locked_until?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          failed_attempts?: number;
+          locked_until?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "pin_verification_attempts_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
@@ -540,15 +572,16 @@ export interface Database {
         Args: {
           p_branch_id: string;
           p_cashier_id: string;
-          p_shift_id: string | null;
+          p_shift_id: string;
           p_receipt_no: string;
           p_payment_method: PaymentMethod;
           p_tax_amount: number;
           p_discount_amount: number;
           p_amount_tendered: number | null;
           p_items: Json;
+          p_discount_admin_pin?: string | null;
         };
-        Returns: string;
+        Returns: string | null;
       };
       dispatch_transfer: {
         Args: { p_transfer_id: string; p_user_id: string };
@@ -573,8 +606,17 @@ export interface Database {
           p_sale_id: string;
           p_reason: string;
           p_approved_by: string;
+          p_admin_pin?: string | null;
         };
-        Returns: string;
+        Returns: string | null;
+      };
+      close_cash_shift: {
+        Args: {
+          p_shift_id: string;
+          p_counted_cash: number;
+          p_notes?: string | null;
+        };
+        Returns: Json;
       };
       verify_admin_pin: {
         Args: {

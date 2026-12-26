@@ -1299,6 +1299,7 @@ async function main() {
       { path: "/transfers", dialogs: [{ trigger: "New Transfer", name: "New Stock Transfer" }] },
       { path: "/users", dialogs: [{ trigger: "Add Staff Member", name: "Add Staff Member" }] },
       { path: "/reports" },
+      { path: "/settings" },
     ];
 
     // -----------------------------------------------------------------------

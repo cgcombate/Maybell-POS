@@ -14,9 +14,13 @@ Before deploying the web app, ensure your production Supabase project has all SQ
 4. `supabase/migrations/0004_dashboard_realtime.sql` — Supabase Realtime publication for `sales`, `branch_inventory`, and `stock_transfers`
 5. `supabase/migrations/0005_user_admin_tools.sql` — Self-service `update_admin_pin` RPC
 6. `supabase/migrations/0006_rls_hardening.sql` — Blocks direct PostgREST `INSERT`/`UPDATE`/`DELETE` on `branch_inventory` so all stock changes flow through atomic RPCs
+7. `supabase/migrations/0007_admin_data_management.sql` — `safe_delete_product` / `safe_delete_branch` history guards and the guarded Admin-PIN `admin_reset_store_data` RPC
+8. `supabase/migrations/0008_security_hardening_v2.sql` — PIN attempt throttling (`pin_verification_attempts`, 5 failures → 15-minute lockout), authoritative pricing and open-shift checks in `process_sale`, Admin-PIN-verified `void_sale` and `admin_reset_store_data`, atomic `close_cash_shift` RPC, and removal of the cashier `cash_shifts` UPDATE policy
 
 > [!IMPORTANT]
 > Do **not** run `supabase/seed.sql` in production if you are setting up live store data from scratch. Create real branches and staff accounts during onboarding instead.
+>
+> Migration `0008_security_hardening_v2.sql` is idempotent and can be re-run safely in the Supabase SQL Editor. Validate the deployment with `node --env-file=.env.local scripts/verify-day9-hardening.ts` after applying it.
 
 ---
 
@@ -28,9 +32,12 @@ In your Vercel project (**Settings → Environment Variables**), configure the f
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Public | Your Supabase Project URL (`https://<project-ref>.supabase.co`) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public | Your Supabase `anon` / `publishable` key (enforces RLS) |
-| `SUPABASE_SERVICE_ROLE_KEY` | **Server-only** | Your Supabase `service_role` key. Used only on the server for staff creation/listing on `/users` and branch receipt lookups. **Never** prefix with `NEXT_PUBLIC_`. |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Server-only** | Your Supabase `service_role` key. Used only on the server for staff creation/listing and Auth ban/unban on `/users`, branch/overview receipt lookups, and `/settings`. **Never** prefix with `NEXT_PUBLIC_`. |
 
-Do **not** add `TEST_ADMIN_*` or `TEST_CASHIER_*` variables to Vercel production.
+Do **not** add `TEST_ADMIN_*`, `TEST_CASHIER_*`, or local-only verification helpers to Vercel production.
+
+> [!NOTE]
+> Deactivating a staff account on `/users` sets `profiles.is_active = false` and bans the Supabase Auth user (`ban_duration = 876000h`); reactivating lifts the ban. If the Auth update fails, the profile change is rolled back and an error is shown. Deactivated users are also signed out and shown `"Your account has been deactivated."` by the proxy and sign-in action.
 
 ---
 
@@ -93,5 +100,12 @@ Complete these steps immediately after your first production deployment:
   - Create categories, suppliers, and products on `/inventory`.
   - Record opening stock counts using **Adjust Stock** (never edit `branch_inventory` manually—every stock movement is recorded in `inventory_ledger`).
   - Use **`Stock Transfers`** (`/transfers`) to dispatch stock from the warehouse and receive it at retail branches.
-- [ ] **6. Run a counter dry run:**
-  - Open a test shift on `/pos`, print a test `80mm` receipt to verify printer alignment, void the test sale using the new Admin PIN, and close the shift. Confirm the closed shift appears under **`Reports → Sales & Shift Reconciliation → Cash Shifts Audit`**.
+- [ ] **6. Review `/settings` reset scopes (Danger Zone):**
+  - Open **`/settings`** to manage branches and review the read-only database overview. The Admin-PIN-guarded Danger Zone offers two strictly scoped reset operations, each requiring the exact typed confirmation phrase:
+    - **`transactions_only` (`RESET TRANSACTIONS`):** Clears sales, sale items, stock transfers, inventory ledger, cash shifts, and branch inventory counts; keeps branches, staff logins, and products.
+    - **`transactions_and_products` (`RESET FULL STORE`):** Clears the transaction data plus the entire product catalog; keeps only branches and staff logins.
+  - Never run either reset against a live store unless you intend to erase that data; take a Supabase database backup first.
+- [ ] **7. Run a counter dry run:**
+  - Open a test shift on `/pos`, print a test `80mm` receipt to verify printer alignment, void the test sale using the new Admin PIN, and close the shift (closed atomically via `close_cash_shift`, which records expected cash, counted cash, variance, and optional notes). Confirm the closed shift appears under **`Reports → Sales & Shift Reconciliation → Cash Shifts Audit`**.
+- [ ] **8. Confirm hardening controls:**
+  - Verify a cashier cannot directly update `cash_shifts` via PostgREST, client-tampered `unit_price` values are ignored (the database charges `products.selling_price`), discounts without a valid Admin PIN are rejected, and five wrong Admin PIN attempts lock the account for 15 minutes. `node --env-file=.env.local scripts/verify-day9-hardening.ts` automates checks 1–3 (it requires `SUPABASE_SERVICE_ROLE_KEY` locally only to clean up test PIN attempt rows).

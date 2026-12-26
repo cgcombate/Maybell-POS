@@ -114,14 +114,12 @@ export async function completeSale(input: unknown): Promise<
       approvedBy = approver;
     }
 
-    // Server-side sanity check for cash tenders (process_sale still recomputes totals).
+    // Server-side sanity check for cash tenders. The database recomputes the
+    // subtotal from authoritative product prices and forces tax to 0.
     const subtotal = round2(
       parsed.data.items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0),
     );
-    const total = Math.max(
-      0,
-      round2(subtotal + parsed.data.tax_amount - parsed.data.discount_amount),
-    );
+    const total = Math.max(0, round2(subtotal - parsed.data.discount_amount));
     if (
       parsed.data.payment_method === "cash" &&
       parsed.data.amount_tendered != null &&
@@ -141,14 +139,23 @@ export async function completeSale(input: unknown): Promise<
       p_shift_id: activeShift.id,
       p_receipt_no: receiptNo,
       p_payment_method: parsed.data.payment_method,
-      p_tax_amount: parsed.data.tax_amount,
+      p_tax_amount: 0,
       p_discount_amount: parsed.data.discount_amount,
       p_amount_tendered: parsed.data.amount_tendered ?? total,
       p_items: parsed.data.items as unknown as Json,
+      p_discount_admin_pin: parsed.data.admin_pin ?? null,
     });
 
     if (error) return { ok: false, error: error.message };
-    if (!data) return { ok: false, error: "Sale was not created" };
+    if (!data) {
+      return {
+        ok: false,
+        error:
+          parsed.data.discount_amount > 0
+            ? "Admin PIN could not be verified. Sale was not created."
+            : "Sale was not created",
+      };
+    }
 
     revalidatePath(POS_PATH);
     return { ok: true, data: { saleId: data, shiftId: activeShift.id, approvedBy } };
@@ -184,6 +191,7 @@ export async function voidSale(input: unknown): Promise<
       p_sale_id: parsed.data.sale_id,
       p_reason: parsed.data.reason,
       p_approved_by: approver,
+      p_admin_pin: parsed.data.admin_pin,
     });
 
     if (error) return { ok: false, error: error.message };

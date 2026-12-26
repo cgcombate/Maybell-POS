@@ -108,8 +108,9 @@ export async function openShift(input: unknown): Promise<ActionResult<ShiftView>
 }
 
 /**
- * Closes the cashier's open shift. Expected cash = starting float + completed
- * cash sales on this shift (voided sales are excluded).
+ * Closes the cashier's open shift via the atomic `close_cash_shift` RPC.
+ * Expected cash = starting float + completed cash sales on this shift
+ * (voided sales are excluded).
  */
 export async function closeShift(input: unknown): Promise<ActionResult<ClosedShiftSummary>> {
   const parsed = closeShiftSchema.safeParse(input);
@@ -122,7 +123,7 @@ export async function closeShift(input: unknown): Promise<ActionResult<ClosedShi
     const supabase = await createClient();
     const { data: shift, error: shiftError } = await supabase
       .from("cash_shifts")
-      .select("id, starting_cash, status")
+      .select("id")
       .eq("cashier_id", profile.id)
       .eq("status", "open")
       .order("opened_at", { ascending: false })
@@ -132,45 +133,39 @@ export async function closeShift(input: unknown): Promise<ActionResult<ClosedShi
     if (shiftError) return { ok: false, error: shiftError.message };
     if (!shift) return { ok: false, error: "No open shift to close" };
 
-    const { data: cashSales, error: salesError } = await supabase
-      .from("sales")
-      .select("total_amount")
-      .eq("shift_id", shift.id)
-      .eq("status", "completed")
-      .eq("payment_method", "cash");
-
-    if (salesError) return { ok: false, error: salesError.message };
-
-    const cashTotal = (cashSales ?? []).reduce(
-      (sum, row) => sum + Number(row.total_amount),
-      0,
-    );
-    const expectedCash =
-      Math.round((Number(shift.starting_cash) + cashTotal + Number.EPSILON) * 100) / 100;
-    const countedCash = Math.round((parsed.data.counted_cash + Number.EPSILON) * 100) / 100;
-    const variance = Math.round((countedCash - expectedCash + Number.EPSILON) * 100) / 100;
-
-    const { data: closed, error: closeError } = await supabase
-      .from("cash_shifts")
-      .update({
-        closed_at: new Date().toISOString(),
-        expected_cash: expectedCash,
-        counted_cash: countedCash,
-        status: "closed",
-      })
-      .eq("id", shift.id)
-      .eq("cashier_id", profile.id)
-      .eq("status", "open")
-      .select("id")
-      .maybeSingle();
+    const { data, error: closeError } = await supabase.rpc("close_cash_shift", {
+      p_shift_id: shift.id,
+      p_counted_cash: parsed.data.counted_cash,
+      p_notes: parsed.data.notes ?? null,
+    });
 
     if (closeError) return { ok: false, error: closeError.message };
-    if (!closed) return { ok: false, error: "Shift could not be closed" };
+
+    const summary = data as unknown as {
+      shift_id?: unknown;
+      expected_cash?: unknown;
+      counted_cash?: unknown;
+      variance?: unknown;
+    } | null;
+
+    const shiftId = typeof summary?.shift_id === "string" ? summary.shift_id : null;
+    const expectedCash = Number(summary?.expected_cash);
+    const countedCash = Number(summary?.counted_cash);
+    const variance = Number(summary?.variance);
+
+    if (
+      !shiftId ||
+      !Number.isFinite(expectedCash) ||
+      !Number.isFinite(countedCash) ||
+      !Number.isFinite(variance)
+    ) {
+      return { ok: false, error: "Shift could not be closed" };
+    }
 
     revalidatePath(POS_PATH);
     return {
       ok: true,
-      data: { shiftId: closed.id, expectedCash, countedCash, variance },
+      data: { shiftId, expectedCash, countedCash, variance },
     };
   } catch (error) {
     return actionError(error);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Download, Printer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -35,15 +35,7 @@ type NavState = {
   to: string;
 };
 
-export function ReportsToolbar({
-  branches,
-  selectedBranchId,
-  view,
-  range,
-  reason,
-  exportRows,
-  exportFilename,
-}: {
+type ReportsToolbarProps = {
   branches: ReportBranch[];
   selectedBranchId: string | null;
   view: ReportView;
@@ -51,16 +43,32 @@ export function ReportsToolbar({
   reason: LedgerReasonFilter;
   exportRows: CsvRow[];
   exportFilename: string;
-}) {
+};
+
+export function ReportsToolbar(props: ReportsToolbarProps) {
+  // Remount the toolbar when the server-selected range changes so the date
+  // inputs re-initialize from the new range without a state-sync effect.
+  return (
+    <ReportsToolbarContent
+      key={`${props.range.from}|${props.range.to}`}
+      {...props}
+    />
+  );
+}
+
+function ReportsToolbarContent({
+  branches,
+  selectedBranchId,
+  view,
+  range,
+  reason,
+  exportRows,
+  exportFilename,
+}: ReportsToolbarProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [from, setFrom] = useState(range.from);
   const [to, setTo] = useState(range.to);
-
-  useEffect(() => {
-    setFrom(range.from);
-    setTo(range.to);
-  }, [range.from, range.to]);
 
   function navigate(next: NavState) {
     const params = new URLSearchParams();

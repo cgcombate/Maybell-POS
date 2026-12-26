@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import {
   createAdminClient,
   createClient,
-  getCurrentProfile,
+  getAccountStatus,
 } from "@/lib/supabase/server";
 
 import { UsersWorkspace, type StaffView } from "./users-workspace";
@@ -12,8 +12,8 @@ import { UsersWorkspace, type StaffView } from "./users-workspace";
 type BranchRow = { id: string; name: string; code: string };
 
 export default async function UsersPage() {
-  const profile = await getCurrentProfile();
-  if (!profile) redirect("/login");
+  const { profile, deactivated } = await getAccountStatus();
+  if (!profile) redirect(deactivated ? "/login?error=deactivated" : "/login");
 
   const hasServiceRole = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
   const supabase = await createClient();

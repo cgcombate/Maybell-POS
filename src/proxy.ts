@@ -28,7 +28,7 @@ function homeFor(role: "admin" | "cashier") {
  *  - block cashiers from admin-only areas
  */
 export async function proxy(request: NextRequest) {
-  const { response, user, role } = await updateSession(request);
+  const { response, user, role, deactivated } = await updateSession(request);
   const { pathname, search } = request.nextUrl;
 
   const isLogin = pathname === "/login";
@@ -45,11 +45,14 @@ export async function proxy(request: NextRequest) {
 
   // Authenticated but no active profile row: force the login screen to explain.
   if (!role) {
-    if (isLogin) return response;
+    const errorCode = deactivated ? "deactivated" : "profile";
+    if (isLogin && request.nextUrl.searchParams.get("error") === errorCode) {
+      return response;
+    }
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
-    url.searchParams.set("error", "profile");
+    url.searchParams.set("error", errorCode);
     return NextResponse.redirect(url);
   }
 

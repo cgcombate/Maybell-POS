@@ -3,7 +3,7 @@ import { z } from "zod";
 export const adminPinSchema = z
   .string()
   .trim()
-  .regex(/^\d{4,8}$/, "Admin PIN must be 4 to 8 digits");
+  .regex(/^\d{4,6}$/, "Admin PIN must be 4 to 6 numeric digits");
 
 export const saleItemSchema = z.object({
   product_id: z.uuid(),

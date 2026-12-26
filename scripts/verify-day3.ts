@@ -95,6 +95,8 @@ async function main() {
   let saleTotal = 0;
   let saleReason = "";
   const quantitySold = 2;
+  const adminPin = process.env.TEST_ADMIN_PIN?.trim() || "1234";
+  const wrongAdminPin = adminPin === "000000" ? "000001" : "000000";
 
   const signInOk = await runCheck("1. Admin + cashier sign-in via anon clients", async () => {
     const adminAuth = await admin.auth.signInWithPassword({
@@ -275,24 +277,30 @@ async function main() {
   });
   if (!saleOk || !saleId) return;
 
-  const invalidVoidOk = await runCheck("5. void_sale rejects invalid admin approvers", async () => {
-    const attempts = [
-      { label: "cashier as approver", approvedBy: cashierUserId },
-      { label: "unknown approver", approvedBy: "00000000-0000-0000-0000-000000000000" },
-    ];
+  const invalidVoidOk = await runCheck("5. void_sale rejects blank/wrong admin PINs", async () => {
+    // A blank PIN is rejected immediately and is not counted as a failed attempt.
+    const blankPin = await cashier.rpc("void_sale", {
+      p_sale_id: saleId,
+      p_reason: "verify-day3 blank approver PIN",
+      p_approved_by: cashierUserId,
+      p_admin_pin: "",
+    });
+    assert(blankPin.error, "void_sale unexpectedly succeeded with a blank admin PIN");
+    assert(
+      /admin approver/i.test(blankPin.error.message),
+      `Expected admin-approver error for blank PIN, got: ${blankPin.error.message}`,
+    );
 
-    for (const attempt of attempts) {
-      const { error } = await cashier.rpc("void_sale", {
-        p_sale_id: saleId,
-        p_reason: "verify-day3 invalid approver",
-        p_approved_by: attempt.approvedBy,
-      });
-      assert(error, `void_sale unexpectedly succeeded with ${attempt.label}`);
-      assert(
-        /admin approver/i.test(error.message),
-        `Expected admin-approver error for ${attempt.label}, got: ${error.message}`,
-      );
-    }
+    // A wrong non-blank PIN records one failure and returns null (no sale voided).
+    // The approver id supplied by the caller is ignored.
+    const wrongPin = await cashier.rpc("void_sale", {
+      p_sale_id: saleId,
+      p_reason: "verify-day3 wrong approver PIN",
+      p_approved_by: "00000000-0000-0000-0000-000000000000",
+      p_admin_pin: wrongAdminPin,
+    });
+    assert(!wrongPin.error, `void_sale wrong PIN raised unexpectedly: ${wrongPin.error?.message}`);
+    assert(wrongPin.data === null, "void_sale unexpectedly proceeded with a wrong admin PIN");
 
     const { data: inventory, error: inventoryError } = await cashier
       .from("branch_inventory")
@@ -335,6 +343,7 @@ async function main() {
       p_sale_id: saleId,
       p_reason: saleReason,
       p_approved_by: adminUserId,
+      p_admin_pin: adminPin,
     });
     assert(!error, `void_sale failed: ${error?.message}`);
     assert(data === saleId, `void_sale returned ${data}, expected ${saleId}`);
@@ -380,6 +389,7 @@ async function main() {
       p_sale_id: saleId,
       p_reason: "verify-day3 duplicate void",
       p_approved_by: adminUserId,
+      p_admin_pin: adminPin,
     });
     assert(secondVoidError, "Duplicate void_sale unexpectedly succeeded");
     assert(/already/i.test(secondVoidError.message), `Expected already-voided error, got: ${secondVoidError.message}`);
@@ -406,20 +416,38 @@ async function main() {
         ) / 100;
 
       const countedCash = expectedCash;
-      const { data: closed, error: closeError } = await cashier
-        .from("cash_shifts")
-        .update({
-          closed_at: new Date().toISOString(),
-          expected_cash: expectedCash,
-          counted_cash: countedCash,
-          status: "closed",
-        })
-        .eq("id", shiftId)
-        .eq("status", "open")
-        .select("id, status, expected_cash, counted_cash")
-        .maybeSingle();
-
+      const { data: summary, error: closeError } = await cashier.rpc("close_cash_shift", {
+        p_shift_id: shiftId,
+        p_counted_cash: countedCash,
+        p_notes: "verify-day3 close",
+      });
       assert(!closeError, `Closing shift failed: ${closeError?.message}`);
+      const closedSummary = summary as unknown as {
+        shift_id?: string;
+        expected_cash?: number;
+        counted_cash?: number;
+        variance?: number;
+      } | null;
+      assert(closedSummary?.shift_id === shiftId, "close_cash_shift returned wrong shift id");
+      assert(
+        Number(closedSummary?.expected_cash) === expectedCash,
+        `close_cash_shift expected cash ${closedSummary?.expected_cash}, wanted ${expectedCash}`,
+      );
+      assert(
+        Number(closedSummary?.counted_cash) === countedCash,
+        `close_cash_shift counted cash ${closedSummary?.counted_cash}, wanted ${countedCash}`,
+      );
+      assert(
+        Number(closedSummary?.variance) === 0,
+        `close_cash_shift variance ${closedSummary?.variance}, wanted 0`,
+      );
+
+      const { data: closed, error: shiftError } = await cashier
+        .from("cash_shifts")
+        .select("status, expected_cash, counted_cash, notes")
+        .eq("id", shiftId)
+        .maybeSingle();
+      assert(!shiftError, `Closed shift lookup failed: ${shiftError?.message}`);
       assert(closed?.status === "closed", `Expected closed shift, got ${closed?.status}`);
       assert(
         Number(closed?.expected_cash) === expectedCash,
@@ -429,6 +457,7 @@ async function main() {
         Number(closed?.counted_cash) === countedCash,
         `Counted cash ${countedCash}, stored ${closed?.counted_cash}`,
       );
+      assert(closed?.notes === "verify-day3 close", `Expected notes to be stored, got ${closed?.notes}`);
     });
   }
 }

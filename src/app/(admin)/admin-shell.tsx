@@ -46,10 +46,6 @@ export function AdminShell({
   );
 
   useEffect(() => {
-    setMobileNavOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
     if (!mobileNavOpen) return;
 
     function handleKeyDown(event: KeyboardEvent) {

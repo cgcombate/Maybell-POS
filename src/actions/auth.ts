@@ -2,15 +2,21 @@
 
 import { redirect } from "next/navigation";
 
-import { createClient, getCurrentProfile } from "@/lib/supabase/server";
+import { createClient, getAccountStatus } from "@/lib/supabase/server";
 import { signInSchema } from "@/lib/validators/auth";
 import { firstIssue, type ActionResult } from "@/types/actions";
 import type { UserRole } from "@/types/database";
 
 export type SignInState = { error: string | null };
 
+const DEACTIVATED_MESSAGE = "Your account has been deactivated.";
+
 function homeFor(role: UserRole) {
   return role === "admin" ? "/dashboard" : "/pos";
+}
+
+function isDeactivatedAuthError(message: string) {
+  return /banned|deactivated/i.test(message);
 }
 
 /** Programmatic sign-in. Returns the role so callers can route the user. */
@@ -24,9 +30,18 @@ export async function signIn(input: unknown): Promise<ActionResult<{ role: UserR
     password: parsed.data.password,
   });
 
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    return {
+      ok: false,
+      error: isDeactivatedAuthError(error.message) ? DEACTIVATED_MESSAGE : error.message,
+    };
+  }
 
-  const profile = await getCurrentProfile();
+  const { profile, deactivated } = await getAccountStatus();
+  if (deactivated) {
+    await supabase.auth.signOut();
+    return { ok: false, error: DEACTIVATED_MESSAGE };
+  }
   if (!profile) {
     await supabase.auth.signOut();
     return { ok: false, error: "No active profile is linked to this account." };
@@ -54,9 +69,17 @@ export async function signInAction(
     password: parsed.data.password,
   });
 
-  if (error) return { error: error.message };
+  if (error) {
+    return {
+      error: isDeactivatedAuthError(error.message) ? DEACTIVATED_MESSAGE : error.message,
+    };
+  }
 
-  const profile = await getCurrentProfile();
+  const { profile, deactivated } = await getAccountStatus();
+  if (deactivated) {
+    await supabase.auth.signOut();
+    return { error: DEACTIVATED_MESSAGE };
+  }
   if (!profile) {
     await supabase.auth.signOut();
     return { error: "No active profile is linked to this account." };

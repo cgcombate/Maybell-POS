@@ -69,7 +69,7 @@ async function main() {
   let branchId: string | null = null;
   let seededProducts: SeedProduct[] = [];
   let baselineStock = new Map<string, number>();
-  let expectedStock = new Map<string, number>();
+  const expectedStock = new Map<string, number>();
 
   const marker = `verify-day2-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const expectedNotes = `restock | ${marker}`;

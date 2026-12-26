@@ -8,6 +8,7 @@ export interface SessionInfo {
   response: NextResponse;
   user: { id: string; email?: string } | null;
   role: UserRole | null;
+  deactivated: boolean;
 }
 
 /**
@@ -39,7 +40,7 @@ export async function updateSession(request: NextRequest): Promise<SessionInfo> 
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { response, user: null, role: null };
+    return { response, user: null, role: null, deactivated: false };
   }
 
   const { data: profile } = await supabase
@@ -48,7 +49,8 @@ export async function updateSession(request: NextRequest): Promise<SessionInfo> 
     .eq("id", user.id)
     .maybeSingle();
 
+  const deactivated = Boolean(profile && profile.is_active === false);
   const role = profile && profile.is_active !== false ? profile.role : null;
 
-  return { response, user: { id: user.id, email: user.email }, role };
+  return { response, user: { id: user.id, email: user.email }, role, deactivated };
 }

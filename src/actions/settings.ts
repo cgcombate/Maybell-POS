@@ -21,7 +21,7 @@ function rpcError(error: DbError, fnName: string): string {
       error.message,
     )
   ) {
-    return `The ${fnName} function is missing. Run supabase/migrations/0007_admin_data_management.sql in Supabase SQL Editor.`;
+    return `The ${fnName} function is missing. Run the database migrations in supabase/migrations/ (0001 through 0008) in Supabase SQL Editor.`;
   }
   return error.message;
 }
@@ -151,8 +151,20 @@ export async function resetStoreData(
       return { ok: false, error: rpcError(error, "admin_reset_store_data") };
     }
 
+    const payload = (data ?? null) as unknown as
+      | (ResetStoreSummary & { ok?: boolean; error?: string; message?: string })
+      | null;
+
+    if (!payload || payload.ok === false || typeof payload.error === "string") {
+      return {
+        ok: false,
+        error:
+          typeof payload?.message === "string" ? payload.message : "Invalid admin PIN",
+      };
+    }
+
     revalidateStorePaths();
-    return { ok: true, data: (data ?? {}) as unknown as ResetStoreSummary };
+    return { ok: true, data: payload };
   } catch (error) {
     return actionError(error);
   }
